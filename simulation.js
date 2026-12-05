@@ -94,7 +94,9 @@ export function rescuePlan(run, random = Math.random) {
   const between = (min, max) => min + Math.floor(random() * (max - min + 1));
   const clue = run.raisedHand;
   // Scenario ranges are game inputs, separate from the observed survival rates.
-  const depth = run.flank ? between(45, 100) : between(55, 155);
+  const depthRange = run.inflated ? (run.flank ? [25,75] : [35,115])
+    : (run.flank ? [45,100] : [55,155]);
+  const depth = between(...depthRange);
   const arrival = between(3, 8);
   const scan = clue ? between(1, 5) : run.lastSeen ? between(2, 10) : between(6, 22);
   const probe = between(1, 3);

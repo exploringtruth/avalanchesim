@@ -106,7 +106,48 @@ function drawSkier(ctx, x, y, scale, tilt, tumble, motion, airbag, upright = 0, 
   ctx.restore();
 }
 
-function drawRockSkier(ctx, x, y, scale, slope, rockX, rockY, { seconds, sway, pullUp, airbag, skiReleased }) {
+function drawCaughtSkier(ctx, x, y, scale, {angle, airbag, flail = 0, reach = 0, shield = 0, call = 0, signal = 0, rest = 0}) {
+  const ink = '#304043';
+  const neck = [-11,-2];
+  const hip = [14,4];
+  const nearKnee = [31,14+flail*8];
+  const farKnee = [32,-4-flail*6];
+  const nearBoot = [48,22-flail*9];
+  const farBoot = [52,-7+flail*6];
+  const nearHand = [-7-16*shield-17*call,17-25*rest-14*shield-5*call+flail*6];
+  const farHand = [-32-12*reach,10-19*reach-34*signal-flail*9];
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.rotate(angle);
+  ctx.scale(scale,scale);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (airbag) {
+    line(ctx,[[-7,-5],[1,-15]],'#b35f43',7);
+    circle(ctx,-12,-14,11,'#db7748');
+    circle(ctx,1,-18,13,'#e78349');
+    circle(ctx,7,-22,8,'#f3a263');
+  }
+  line(ctx,[[33,-16],farBoot,[65,-4]],'#b07a56',3.6);
+  line(ctx,[hip,farKnee,farBoot],'#617370',4.5);
+  line(ctx,[neck,[-21,2+flail*4],farHand],'#617370',4.4);
+  line(ctx,[[27,25],nearBoot,[66,16]],'#dd7936',3.9);
+  line(ctx,[hip,nearKnee,nearBoot],ink,5.4);
+  line(ctx,[hip,neck],'#d18c68',7.6);
+  line(ctx,[neck,[1,13-16*rest+flail*4],nearHand],ink,4.7);
+  circle(ctx,-24,-4,9,ink);
+  circle(ctx,-24,-4,6.8,'#f5ad35');
+  line(ctx,[[-30,-2],[-25,0]],ink,2.5);
+  if (call > .08) {
+    ctx.fillStyle = '#27383d';
+    ctx.fillRect(nearHand[0]-4,nearHand[1]-7,4,9);
+  }
+  circle(ctx,...nearHand,2.6,'#d48e63');
+  circle(ctx,...farHand,2.5,'#d48e63');
+  ctx.restore();
+}
+
+function drawRockSkier(ctx, x, y, scale, slope, rockX, rockY, { seconds, sway, pullUp, airbag, skiReleased, call }) {
   const cos = Math.cos(slope);
   const sin = Math.sin(slope);
   const reach = smoothStep(seconds / .48);
@@ -128,7 +169,7 @@ function drawRockSkier(ctx, x, y, scale, slope, rockX, rockY, { seconds, sway, p
   const farKnee = joint([-4,-13],[hip[0]+24,hip[1]+3]);
   const nearBoot = joint([-13,-1],[hip[0]+35+sway*.5,hip[1]+26]);
   const farBoot = joint([-22,1],[hip[0]+29-sway*.45,hip[1]+14]);
-  const frontGlove = joint([32,-36],[nearHand[0],0],reach);
+  const frontGlove = joint([32,-36],[nearHand[0]-5*call,(shoulder[1]-12)*call],reach);
   const backGlove = joint([27,-27],[farHand[0],farHand[1]-nearHand[1]],reach);
 
   ctx.save();
@@ -153,6 +194,10 @@ function drawRockSkier(ctx, x, y, scale, slope, rockX, rockY, { seconds, sway, p
   line(ctx,[waist,chest],'#f1b68c',6.4);
   if (airbag) circle(ctx,chest[0]-12,chest[1]+8,11,'#e4804b');
   line(ctx,[chest,joint([23,-34],[shoulder[0]-13,shoulder[1]-6],reach),frontGlove],'#263237',4.8);
+  if (call > .08) {
+    ctx.fillStyle = '#28393d';
+    ctx.fillRect(frontGlove[0]-4,frontGlove[1]-6,4,9);
+  }
   circle(ctx,...frontGlove,3.2,'#ce895f');
   circle(ctx,...backGlove,2.9,'#ce895f');
   circle(ctx,...head,9,'#263237');
@@ -301,6 +346,11 @@ export function createLandscape(canvas, reducedMotion) {
   let turnStart = 0;
   let turnLength = 0;
   let covered = 0;
+  let moundHeight = 0;
+  let caughtAt = 0;
+  let settlingAt = 0;
+  let settlingAngle = 0;
+  let burialRevealAt = null;
   let last;
   let clock = 0;
   let presentationTime = 0;
@@ -564,17 +614,23 @@ export function createLandscape(canvas, reducedMotion) {
     ctx.globalAlpha = 1;
   }
 
+  function buriedAtRock() {
+    return burial === 'partial' && rock?.braceAt != null;
+  }
+
+  function moundRadius() {
+    return Math.min((buriedAtRock() ? 76 : 145)*scale,width*.31);
+  }
+
   function moundTop(x, center) {
-    const radius = Math.min(145 * scale, width * .31);
+    const radius = moundRadius();
     const fraction = Math.min(1, Math.abs(x - center) / radius);
-    const heightOfMound = (burial === 'partial' ? 25 : burial === 'shallow' || burial === 'glove' ? 34
-      : Math.min(91, 37 + burialDepth * .32)) * covered * scale;
-    return surface(x) - Math.cos(Math.PI * fraction / 2) * heightOfMound;
+    return surface(x) - Math.cos(Math.PI * fraction / 2) * moundHeight * scale;
   }
 
   function drawMound(x) {
     if (covered < .02) return;
-    const radius = Math.min(145 * scale, width * .31);
+    const radius = moundRadius();
     const edge = [];
     for (let i = 0; i <= 18; i++) {
       const p = x - radius + i * radius / 9;
@@ -604,102 +660,98 @@ export function createLandscape(canvas, reducedMotion) {
     }
   }
 
-  function drawBurialCutaway(x) {
-    if (covered < .38 || !['critical', 'partial', 'shallow', 'glove'].includes(burial)) return;
+  function caughtPose() {
+    const seconds = reducedMotion ? 0 : clock-caughtAt;
+    return {
+      angle: .2 + smoothStep(seconds/1.55)*TAU + Math.sin(seconds*4.2)*.94,
+      flail: Math.sin(seconds*8.6), airbag, ...actionPose()
+    };
+  }
+
+  function settledSkier(x) {
+    const pending = burial === 'pending';
     const critical = burial === 'critical';
-    const shallow = burial === 'shallow' || burial === 'glove';
+    const crest = moundTop(x,x);
+    const restingAngle = airbag ? .38 : .48;
+    const restingOffset = airbag ? -6 : -1;
+    const settle = reducedMotion ? 1 : smoothStep((presentationTime-settlingAt)/1.15);
+    const reveal = reducedMotion || burialRevealAt === null ? 1
+      : smoothStep((presentationTime-burialRevealAt)/1.15);
+    const faceDepth = Math.max(22,Math.min(105,burialDepth*.66));
+    const criticalAngle = airbag ? .20 : -.22-1.05*smoothStep((faceDepth-34)/63);
+    const targetAngle = critical ? criticalAngle : restingAngle;
+    const targetOffset = critical ? faceDepth+24*Math.sin(targetAngle)+4*Math.cos(targetAngle)
+      : burial === 'shallow' || burial === 'glove' ? (airbag ? 1 : 9) : restingOffset;
+    const free = motion?.kind === 'free' ? smoothStep(actionProgress()) : 0;
+    const roll = Math.atan2(Math.sin(restingAngle-settlingAngle),Math.cos(restingAngle-settlingAngle));
+    return {
+      x,
+      y: crest + (pending ? -21+(restingOffset+21)*settle
+        : restingOffset+(targetOffset-restingOffset)*reveal-31*free)*scale,
+      angle: pending ? settlingAngle+roll*settle : restingAngle+(targetAngle-restingAngle)*reveal-.26*free,
+      flail: pending && !reducedMotion ? Math.sin((presentationTime-settlingAt)*11)*(1-settle) : 0,
+      airbag,
+      call: motion?.kind === 'call' ? smoothStep(actionProgress()*3) : 0,
+      signal: burial === 'glove' ? 1 : motion?.kind === 'signal' ? smoothStep(actionProgress()*2) : 0,
+      shield: critical && airPocket ? reveal : 0,
+      rest: pending ? settle : 1, free, reveal, faceDepth
+    };
+  }
+
+  function drawBurialCutaway(x, skier, drawBody) {
+    if (covered < .38 || burial === 'pending') return;
     const y = moundTop(x,x);
-    const depth = critical ? 128 : 85;
-    const edge = [[-62,28],[-46,9],[-15,6],[14,9],[47,19],[63,37],
-      [58,depth-19],[34,depth-6],[-11,depth],[-43,depth-8],[-62,depth-25]];
+    const depth = burial === 'critical' ? Math.max(100,skier.faceDepth+38) : 99;
+    const edge = [[-69,29],[-51,13],[-17,8],[15,11],[54,21],[73,39],
+      [64,depth-16],[36,depth-5],[-11,depth],[-48,depth-8],[-68,depth-27]];
     ctx.save();
-    ctx.globalAlpha = smoothStep((covered-.38)/.56);
-    ctx.translate(x,y);
-    ctx.scale(scale,scale);
-    const snow = ctx.createLinearGradient(0,0,0,depth);
+    ctx.globalAlpha = smoothStep((covered-.38)/.56)*skier.reveal*(1-skier.free);
+    const snow = ctx.createLinearGradient(0,y,0,y+depth*scale);
     snow.addColorStop(0,'#e6e9e2');
     snow.addColorStop(1,'#b4bfb7');
-    polygon(ctx,edge,snow);
+    polygon(ctx,edge.map(([dx,dy])=>{
+      const point = x+dx*scale;
+      return [point,moundTop(point,x)+dy*scale];
+    }),snow);
     ctx.strokeStyle = '#9caea08a';
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = 1.4*scale;
     ctx.stroke();
     ctx.clip();
     for (let i = 0; i < 28; i++) {
-      const p = (noise(i+214)-.5)*134;
-      const q = 10+noise(i+611)*depth;
-      const size = 2+noise(i+302)*9;
+      const p = x+(noise(i+214)-.5)*144*scale;
+      const q = moundTop(p,x)+(10+noise(i+611)*depth)*scale;
+      const size = (2+noise(i+302)*9)*scale;
       polygon(ctx,[[p-size,q],[p-3,q-size*.5],[p+size,q],[p+3,q+size*.5]],
         i % 2 ? '#f4f6eea3' : '#9dafa279');
     }
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    const ink = '#3d4d4d';
-    if (critical) {
-      const hip = [-9,47];
-      const shoulder = [7,77];
-      line(ctx, [[-46,37],[-31,53],hip,[-4,24],[14,35]],ink,5.6);
-      line(ctx, [[-29,56],[-11,31],hip], '#647371', 4.1);
-      line(ctx, [hip,shoulder], '#b37457', 8);
-      line(ctx, [[-32,62],[-14,83],shoulder,[29,69],[22,93]],ink,4.7);
-      if (airPocket) {
-        polygon(ctx,[[19,95],[24,87],[31,90],[33,97],[25,102]],'#f7f8ef');
-      }
-      circle(ctx,12,91,8.5,ink);
-      circle(ctx,12,91,6.6,'#dfab57');
-      line(ctx, [[11,95],[17,95]],ink,2.4);
-      line(ctx, [[-52,21],[-29,25]], '#9d6c50', 2.7);
-      line(ctx, [[-29,99],[-51,79]], '#7f8b80', 1.8);
-    } else {
-      const free = motion?.kind === 'free' ? smoothStep(actionProgress()) : 0;
-      ctx.globalAlpha *= 1 - free;
-      const hip = shallow ? [-8,16] : [-6,12];
-      line(ctx, [[-34,42],[-22,50],hip,[24,33],[17,57]],ink,5.4);
-      line(ctx, [hip,[6,0]], '#ac755d', 7.3);
-      line(ctx, [[-52,31],[-44,34],[-16,52]], '#a27354', 3);
-      line(ctx, [[8,61],[34,46]], '#a27354', 3);
+    if (burial === 'critical' && airPocket) {
+      const c = Math.cos(skier.angle);
+      const s = Math.sin(skier.angle);
+      circle(ctx,x+(-31*c+2*s)*scale,skier.y+(-31*s-2*c)*scale,7*scale,'#fbfaf0');
     }
+    drawBody();
     ctx.restore();
   }
 
-  function drawExposedBody(x) {
-    if (burial === 'partial') {
-      const y = moundTop(x,x);
-      const call = motion?.kind === 'call' ? smoothStep(actionProgress() * 3) : 0;
-      const glove = [10 + call * 14,-19 - call * 13];
+  function drawSettledBody(x, drawGrip) {
+    if (['pending','critical','partial','shallow','glove'].includes(burial)) {
+      const skier = settledSkier(x);
+      const drawBody = drawGrip ?? (() => drawCaughtSkier(ctx,skier.x,skier.y,scale,skier));
+      drawBurialCutaway(x,skier,drawBody);
       ctx.save();
-      ctx.translate(x,y);
-      ctx.scale(scale,scale);
-      ctx.lineJoin = 'round';
-      ctx.lineCap = 'round';
-      line(ctx, [[-6,1],[5,-16],[9,-29]], '#b86945', 8.5);
-      line(ctx, [[8,-27],[20,-12],glove], '#344748', 4.4);
-      line(ctx, [[8,-22],[13,-22]], '#f0ad80', 2.5);
-      circle(ctx,11,-38,8.4,'#324546');
-      circle(ctx,11,-38,6.6,'#f5ad35');
-      line(ctx, [[13,-36],[17,-34]], '#324546', 2.4);
-      if (call > 0) {
-        ctx.fillStyle = '#29383d';
-        ctx.fillRect(glove[0]-1,glove[1]-7,4,8);
-        ctx.fillStyle = '#c5d9d6';
-        ctx.fillRect(glove[0],glove[1]-6,2,5);
+      if (skier.free < .95) {
+        ctx.beginPath();
+        ctx.moveTo(x-105*scale,-height);
+        ctx.lineTo(x+105*scale,-height);
+        for (let i=21;i>=0;i--) {
+          const p = x+(i*10-105)*scale;
+          ctx.lineTo(p,moundTop(p,x));
+        }
+        ctx.closePath();
+        ctx.clip();
       }
-      circle(ctx,...glove,2.6,'#da8c5e');
+      drawBody();
       ctx.restore();
-    }
-    if (burial === 'shallow' || burial === 'glove') {
-      const y = moundTop(x,x);
-      const freeing = motion?.kind === 'free' ? smoothStep(actionProgress()) : 0;
-      const waving = motion?.kind === 'signal' ? smoothStep(actionProgress() * 2) : 0;
-      const head = y + (2 - freeing * 35) * scale;
-      if (freeing > .05) {
-        line(ctx,[[x-6*scale,y+3*scale],[x+8*scale,head+10*scale]],'#b86945',7*scale);
-        line(ctx,[[x+8*scale,head+10*scale],[x+13*scale,y+4*scale]],'#334447',3.2*scale);
-      }
-      circle(ctx,x+12*scale,head,7.8*scale,'#324546');
-      circle(ctx,x+12*scale,head-1,6*scale,'#f5ad35');
-      const handY = y - (burial === 'glove' ? 26 : 12 + 18 * waving) * scale;
-      line(ctx, [[x-7*scale,y+5*scale],[x-18*scale,y-10*scale],[x-14*scale,handY]], '#465a55', 3.5*scale);
-      circle(ctx,x-14*scale,handY,3.1*scale,'#c66c4d');
     }
     if (burial === 'recovered') {
       const y = surface(x);
@@ -707,6 +759,19 @@ export function createLandscape(canvas, reducedMotion) {
       line(ctx, [[x-23*scale,y-3*scale],[x-9*scale,y-10*scale],[x+18*scale,y-8*scale]], '#586c65', 5*scale);
       circle(ctx,x+22*scale,y-9*scale,5.4*scale,'#d79a50');
     }
+  }
+
+  function drawGripSkier(x, y, slope, rockX) {
+    const seconds = reducedMotion ? 2 : presentationTime-rock.grabbedAt;
+    const recoil = Math.max(0,seconds-.48);
+    const brace = rock.braceAt === null ? 0 : smoothStep((presentationTime-rock.braceAt)/1.6);
+    const sway = reducedMotion ? 0
+      : (Math.sin(recoil*9)*18*Math.exp(-recoil*1.55)+Math.sin(clock*4.5)*3)*(1-brace);
+    const raised = rock.pulledUp ? 1 : motion?.kind === 'pull' ? smoothStep(actionProgress()) : 0;
+    const call = motion?.kind === 'call' ? smoothStep(actionProgress()*3) : Number(rock.called);
+    drawRockSkier(ctx,x,y,scale,slope,rockX,surface(rockX),{
+      seconds, sway, pullUp: raised, airbag, skiReleased: motion?.kind === 'shed', call
+    });
   }
 
   function turnPose() {
@@ -889,6 +954,8 @@ export function createLandscape(canvas, reducedMotion) {
     const heroX = anchorX() - turn.depth*Math.min(40,width*.045);
     const heroY = surface(heroX) + turn.depth*63*scale;
     const slope = Math.atan2(surface(heroX+12)-surface(heroX-12),24);
+    const atRock = buriedAtRock();
+    const burialCenter = atRock ? rockX+55*scale : anchorX();
     if (stage === 'junction' || motion?.kind === 'cross') closure(anchorX() + signPosition - distance);
     if (stage === 'release') fracture();
     avalanche();
@@ -904,16 +971,11 @@ export function createLandscape(canvas, reducedMotion) {
         sled: baseRide.mode === 'sled'
       });
     } else if (burial === 'none' && rock && rock.grabbedAt !== null) {
-      const seconds = reducedMotion ? 2 : presentationTime-rock.grabbedAt;
-      const recoil = Math.max(0,seconds-.48);
-      const sway = reducedMotion ? 0 : Math.sin(recoil*9)*18*Math.exp(-recoil*1.55)+Math.sin(clock*4.5)*3;
-      const raised = rock.pulledUp ? 1 : motion?.kind === 'pull' ? smoothStep(actionProgress()) : 0;
-      drawRockSkier(ctx,heroX,heroY,scale,slope,rockX,surface(rockX),{
-        seconds, sway, pullUp: raised, airbag, skiReleased: motion?.kind === 'shed'
-      });
-    } else if (burial === 'none' || burial === 'pending') {
-      const push = burial === 'pending' ? covered * 115 * scale : 0;
-      const roll = burial === 'pending' ? Math.PI * 1.24 * smoothStep(covered) : tumble;
+      drawGripSkier(heroX,heroY,slope,rockX);
+    } else if (stage === 'flow' && turn.yaw < .025) {
+      const lift = snowFlow*(airbag ? 28 : 19)*scale;
+      drawCaughtSkier(ctx,heroX,heroY-lift,scale,caughtPose());
+    } else if (burial === 'none') {
       const lift = (stage === 'flow' ? snowFlow * 28 * scale : 0) + pose.lift * 76 * scale;
       const skiAngle = pose.lift ? Math.min(slope,.67)-pose.lift*.24 : slope;
       if (turn.yaw > .025) {
@@ -921,7 +983,7 @@ export function createLandscape(canvas, reducedMotion) {
       } else {
         const upright = !baseRide ? 0 : reducedMotion ? 1
           : smoothStep((baseRide.elapsed-baseRide.cruise)/baseRide.brake);
-        drawSkier(ctx,heroX,heroY+push-lift,scale,skiAngle,roll,speed > 25 ? clock*10 : 0,airbag,upright,pose);
+        drawSkier(ctx,heroX,heroY-lift,scale,skiAngle,tumble,speed > 25 ? clock*10 : 0,airbag,upright,pose);
       }
       if (baseRide?.mode === 'escort') {
         const escortX = heroX - 74*scale;
@@ -929,23 +991,22 @@ export function createLandscape(canvas, reducedMotion) {
       }
     }
 
-    drawMound(anchorX());
-    drawBurialCutaway(anchorX());
-    drawExposedBody(anchorX());
+    drawMound(burialCenter);
+    drawSettledBody(burialCenter,atRock ? () => drawGripSkier(heroX,heroY,slope,rockX) : null);
 
     if (stage === 'rescue' || stage === 'ending') {
       const arriving = stage === 'rescue' && searchPhase === 'Approach';
       const position = arriving ? patroller : patrolStop;
       const mobileX = anchorX() + position*scale;
       const mobileSlope = Math.atan2(surface(mobileX+12)-surface(mobileX-12),24);
-      drawSnowmobile(ctx,mobileX,Math.min(surface(mobileX),moundTop(mobileX,anchorX())),scale*.8,mobileSlope,-1);
+      drawSnowmobile(ctx,mobileX,Math.min(surface(mobileX),moundTop(mobileX,burialCenter)),scale*.8,mobileSlope,-1);
       if (!arriving) {
         const working = searchPhase === 'Probe' || searchPhase === 'Dig';
         const stride = stage === 'rescue' || working ? clock : 0;
         for (let i = 0; i < 2; i++) {
           const x = anchorX() + (patroller-7 + i*25) * scale;
           const task = i === 0 || searchPhase === 'Dig' ? searchPhase : '';
-          drawPatrol(ctx,x,Math.min(surface(x),moundTop(x,anchorX())),scale,stride+i*.35,task);
+          drawPatrol(ctx,x,Math.min(surface(x),moundTop(x,burialCenter)),scale,stride+i*.35,task);
         }
       }
     }
@@ -984,7 +1045,7 @@ export function createLandscape(canvas, reducedMotion) {
     const moving = onSlope && stage !== 'junction' && rock?.grabbedAt == null;
     const follow = reducedMotion ? 1 : 1 - Math.exp(-dt * 4.8);
     view += ((stage === 'idle' ? 0 : 1) - view) * follow;
-    settled += ((onSlope ? 0 : 1) - settled) * follow;
+    settled += (((onSlope || buriedAtRock()) ? 0 : 1) - settled) * follow;
     let arrived = null;
     if (stage === 'base-descent') {
       arrived = updateBaseRide(dt);
@@ -997,7 +1058,8 @@ export function createLandscape(canvas, reducedMotion) {
     snowFlow += ((stage === 'release' ? .79 : stage === 'flow' ? 1 : 0) - snowFlow) * follow;
     const unit = Math.min(width,height);
     const approaching = -unit * (.22 + .44 * Math.exp(-Math.max(0,clock-releaseTime)*1.35));
-    const front = stage === 'flow' ? unit * .18 : stage === 'release' ? approaching : frontOffset;
+    const front = motion?.kind === 'brace' ? unit*.16
+      : stage === 'flow' ? unit*.18 : stage === 'release' ? approaching : frontOffset;
     frontOffset += (front-frontOffset) * follow;
     const carve = lockedTuck || motion?.kind === 'tuck' || motion?.kind === 'drop' ? 0
       : .05 * Math.sin(distance / Math.max(27,width*.12));
@@ -1005,6 +1067,11 @@ export function createLandscape(canvas, reducedMotion) {
     tumble += (spin-tumble) * follow;
     shake *= Math.exp(-dt * 3.1);
     covered += ((burial === 'none' || burial === 'recovered' ? 0 : 1) - covered) * follow;
+    const moundTarget = buriedAtRock() ? 46*(reducedMotion ? 1 : smoothStep((presentationTime-rock.braceAt)/2.2)) : {
+      pending: airbag ? 31 : 46, partial: 25, shallow: 34, glove: 34,
+      critical: Math.min(91,33+burialDepth*.34)
+    }[burial] ?? 0;
+    moundHeight += (moundTarget-moundHeight)*follow;
 
     const phaseProgress = reducedMotion ? 1 : Math.min(1,(presentationTime-phaseStart)/phaseLength);
     if (stage === 'rescue' && searchPhase === 'Approach') {
@@ -1037,7 +1104,10 @@ export function createLandscape(canvas, reducedMotion) {
         frontOffset = -uphill;
         if (!reducedMotion) shake = Math.min(28, Math.max(18, width*.034));
       }
-      if (!reducedMotion && value === 'flow' && stage !== 'flow') shake = Math.max(shake, 10);
+      if (value === 'flow' && stage !== 'flow') {
+        caughtAt = clock;
+        if (!reducedMotion) shake = Math.max(shake,10);
+      }
       if (value === 'junction' && stage !== 'junction') signPosition = distance + 140 * scale;
       if (value === 'rescue') {
         if (stage !== 'rescue') {
@@ -1053,14 +1123,24 @@ export function createLandscape(canvas, reducedMotion) {
         turnLength = 0;
         rock = null;
       }
+      const nextBurial = details.burial ?? 'none';
       if (rock) {
-        rock.stop = Boolean(details.rockNearby);
+        rock.stop = Boolean(details.rockNearby) || (rock.braceAt !== null && nextBurial === 'partial');
         rock.pulledUp = Boolean(details.rockPulledUp);
         if (!rock.stop) rock.grabbedAt = null;
       }
+      if (nextBurial === 'pending' && burial !== 'pending') {
+        settlingAt = presentationTime;
+        settlingAngle = stage === 'flow' ? caughtPose().angle : .35;
+        burialRevealAt = null;
+      } else if (nextBurial !== 'pending' && burial === 'pending') {
+        burialRevealAt = presentationTime;
+      } else if (nextBurial === 'none') {
+        burialRevealAt = null;
+      }
       if (details.depth) burialDepth = details.depth;
       stage = value;
-      burial = details.burial ?? 'none';
+      burial = nextBurial;
       airPocket = Boolean(details.airPocket);
       searchPhase = details.searchPhase ?? '';
     },
@@ -1078,13 +1158,22 @@ export function createLandscape(canvas, reducedMotion) {
         rock.grabbedAt = presentationTime;
         speed = 0;
       }
+      if (kind === 'brace' && rock?.grabbedAt != null) {
+        rock.braceAt = presentationTime;
+        burial = 'partial';
+        burialRevealAt = presentationTime;
+      }
+      if (kind === 'call' && buriedAtRock()) rock.called = true;
     },
     turnTowardEdge(milliseconds, approachRock) {
       turnStart = presentationTime;
       turnLength = reducedMotion ? 0 : milliseconds / 1000;
       if (approachRock) {
         const approach = reducedMotion ? 0 : Math.max(width-anchorX()+75*scale,skiPace(width)*2.28);
-        rock = {position: distance+approach+rockClearance*scale, stop: true, grabbedAt: null, pulledUp: false};
+        rock = {
+          position: distance+approach+rockClearance*scale, stop: true,
+          grabbedAt: null, braceAt: null, pulledUp: false, called: false
+        };
       } else if (rock) {
         rock.stop = false;
         rock.grabbedAt = null;

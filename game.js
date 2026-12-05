@@ -1,8 +1,8 @@
 import {
   airbagAvailable, applyScene, automaticNext, burialWheel, createRun,
   endingScore, getChoices, rescuePlan, survivalWheel, wheelOutcome
-} from './simulation.js?v=scene-headings';
-import { createLandscape } from './landscape.js?v=scene-headings';
+} from './simulation.js?v=airbag-settle';
+import { createLandscape } from './landscape.js?v=airbag-settle';
 
 const byId = id => document.getElementById(id);
 const game = document.querySelector('.game');
@@ -55,7 +55,7 @@ const actionSequences = {
   'downhill-drop': ['drop', 2050, 'Skiing over the drop', 'His skis leave the lip and come back down ahead of the moving snow.', 1700],
   'edge-rock': ['grab', 3300, 'Reaching for the rock', 'He stretches out as the snow pulls on his skis.'],
   'rock-pull-up': ['pull', 3300, 'Pulling onto the shoulder', 'He pulls his chest onto the shoulder while a ski catches below.'],
-  'rock-wrap': ['grab', 3000, 'Bracing against the rock', 'He holds on while debris continues past him.'],
+  'rock-wrap': ['brace', 3000, 'Snow piles up against the rock', 'He keeps his grip as moving snow packs around his legs.'],
   'wedged-binding': ['shed', 2900, 'Leaving the trapped ski', 'He frees one boot and moves onto firm snow.'],
   'wedged-pull': ['pull', 2900, 'Reaching for the ski', 'He twists back toward the ski.'],
   'flow-push-up': ['reach', 2900, 'Pushing toward the surface', 'He pushes against the debris toward the surface.'],
