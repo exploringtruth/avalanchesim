@@ -2,7 +2,7 @@ export const scenes = {
   "opening": {
     "parent": null,
     "choice": "",
-    "title": "Closed trail ahead",
+    "title": "Closed chute ahead",
     "story": "Side view. The stickman skis toward a junction within a patrolled ski area. A rope and sign mark the chute as closed for avalanche hazard. The open marked trail goes around it. An attendant at the lift station can see the upper chute, but a bend hides the lower section.",
     "phase": "trail"
   },
@@ -17,28 +17,28 @@ export const scenes = {
   "avalanche-release": {
     "parent": "opening",
     "choice": "Enter the closed chute",
-    "title": "Avalanche overhead",
+    "title": "An avalanche breaks loose uphill",
     "story": "He skis into the closed chute. The side view shows a crack uphill and the screen jolts. He looks back, says “Oh no, avalanche coming!” and yells “Avalanche!” as moving snow approaches. The action slows and a 10-second game countdown starts.",
     "phase": "trail"
   },
   "opening-edge": {
     "parent": "avalanche-release",
     "choice": "Cut toward the edge",
-    "title": "Near the edge",
+    "title": "A rock is within reach",
     "story": "He angles toward a reachable shoulder beyond the slide's path. His uphill ski reaches the edge. The downhill ski slips and a rock comes within arm's reach. The player has 4 seconds to choose.",
     "phase": "trail"
   },
   "opening-downhill": {
     "parent": "avalanche-release",
     "choice": "Squat and ski straight downhill",
-    "title": "Straight downhill",
+    "title": "The avalanche gains on him",
     "story": "He tucks and stays in the chute. The avalanche gains on him. A nearby shoulder is still within reach before the drop. The player has 5 seconds to choose.",
     "phase": "trail"
   },
   "opening-timeout": {
     "parent": "avalanche-release",
     "choice": "10 seconds pass without a choice",
-    "title": "Swept up",
+    "title": "The slide catches his skis",
     "story": "At zero, the snow catches his skis. He starts tumbling inside the moving slide.",
     "phase": "trail",
     "ending": "slide"
@@ -54,14 +54,14 @@ export const scenes = {
   "edge-rock": {
     "parent": "opening-edge",
     "choice": "Grab the rock within reach",
-    "title": "Hanging on",
+    "title": "He holds on to the rock",
     "story": "The snow takes his legs as he catches the rock beside him. He has only a brief grip while snow pulls at his skis. The player has 6 seconds to choose.",
     "phase": "trail"
   },
   "edge-timeout": {
     "parent": "opening-edge",
     "choice": "4 seconds pass without a choice",
-    "title": "Swept up near the edge",
+    "title": "The slide sweeps him off his skis",
     "story": "His downhill ski twists and the slide takes his legs out. He tumbles just inside the edge.",
     "phase": "trail",
     "ending": "slide"
@@ -69,14 +69,14 @@ export const scenes = {
   "rock-pull-up": {
     "parent": "edge-rock",
     "choice": "Pull yourself up",
-    "title": "Ski wedged by the rock",
+    "title": "His ski snags on the rock",
     "story": "He gets his chest onto the shoulder. One ski snags on the rock and the binding releases as the ski is pulled away. His free boot is clear of the snow. The player has 5 seconds to choose.",
     "phase": "trail"
   },
   "rock-wrap": {
     "parent": "edge-rock",
     "choice": "Brace against the rock",
-    "title": "Partly buried after the slide stops",
+    "title": "The snow pins his legs at the rock",
     "story": "Packed debris pins his legs and skis on the shoulder. His head, chest and one arm stay clear, so he can reach the phone in his chest pocket.",
     "phase": "trail"
   },
@@ -161,35 +161,35 @@ export const scenes = {
   "slide-start": {
     "parent": null,
     "choice": "",
-    "title": "Main flow",
+    "title": "The slide carries him downhill",
     "story": "The flow carries him downhill. The chute's upper section is visible from the lift station. The lower bend blocks the attendant's view.",
     "phase": "slide"
   },
   "flow-push-up": {
     "parent": "slide-start",
     "choice": "Fight toward the surface",
-    "title": "Near the surface as the snow slows",
+    "title": "His shoulders reach the surface",
     "story": "He pushes toward the surface as the snow slows. His shoulders rise briefly and he can still move both hands.",
     "phase": "slide"
   },
   "flow-upright": {
     "parent": "slide-start",
     "choice": "Work toward the side, if within reach",
-    "title": "Close to the side of the flow",
+    "title": "He reaches the edge of the slide",
     "story": "He works sideways toward firm snow. His legs are still in the moving debris. The snow is slowing around him.",
     "phase": "slide"
   },
   "flow-sit": {
     "parent": "slide-start",
     "choice": "Shed skis or poles, if reachable",
-    "title": "Still moving after shedding gear",
+    "title": "Still caught after shedding gear",
     "story": "He gets a pole or ski loose. The flow keeps carrying him and begins to slow. One hand is still near his face.",
     "phase": "slide"
   },
   "swept-timeout": {
     "parent": "slide-start",
     "choice": "4 seconds pass without a choice",
-    "title": "The slide slows",
+    "title": "The slide slows, one hand free",
     "story": "He tumbles as the slide slows. One hand is still free, but the debris is beginning to hold the rest of his body.",
     "phase": "slide"
   },
@@ -204,7 +204,7 @@ export const scenes = {
   "rise-zero": {
     "parent": "flow-push-up",
     "choice": "3 seconds pass without a choice",
-    "title": "The snow closes in",
+    "title": "Settling snow traps his arms",
     "story": "The roll pulls his arms in as the debris begins to settle.",
     "phase": "slide",
     "ending": "snow"
@@ -212,14 +212,14 @@ export const scenes = {
   "edge-finish": {
     "parent": "flow-upright",
     "choice": "Keep working toward firm snow",
-    "title": "Out of the flow",
+    "title": "He reaches firm snow",
     "story": "He reaches firm snow outside the flow. His phone is within reach.",
     "phase": "slide"
   },
   "edge-hold": {
     "parent": "flow-upright",
     "choice": "Keep your face clear as snow settles",
-    "title": "Braced near the flank",
+    "title": "Snow settles around his legs",
     "story": "He braces near firm snow and holds a hand at his mouth as debris slows around his legs.",
     "phase": "slide",
     "ending": "snow"
@@ -227,7 +227,7 @@ export const scenes = {
   "edge-zero": {
     "parent": "flow-upright",
     "choice": "3 seconds pass without a choice",
-    "title": "Debris rolls over the flank",
+    "title": "Snow rolls over him at the edge",
     "story": "A last clump rolls him near the edge. One arm is still near the surface as the slide stops.",
     "phase": "slide",
     "ending": "snow"
@@ -258,7 +258,7 @@ export const scenes = {
   "gear-space": {
     "parent": "flow-sit",
     "choice": "Make space at your face",
-    "title": "A hand at his face",
+    "title": "His hand makes space at his mouth",
     "story": "He cups a hand at his mouth before the debris settles and his arm becomes pinned.",
     "phase": "slide",
     "ending": "snow"
@@ -274,7 +274,7 @@ export const scenes = {
   "slow-space": {
     "parent": "swept-timeout",
     "choice": "Make space at your face",
-    "title": "A hand at his face",
+    "title": "His hand makes space at his mouth",
     "story": "He cups his free hand at his mouth before the snow holds it in place.",
     "phase": "slide",
     "ending": "snow"
@@ -290,7 +290,7 @@ export const scenes = {
   "snow-start": {
     "parent": null,
     "choice": "",
-    "title": "Snow Piles Up",
+    "title": "The avalanche stops",
     "story": "The slide stops. Patrol is alerted to the avalanche. Where the skier came to rest determines what patrol can see and how big an area they need to search.",
     "phase": "burial"
   },
@@ -319,7 +319,7 @@ export const scenes = {
   "snow-shallow-self": {
     "parent": "snow-shallow",
     "choice": "Clear loose snow and wriggle free",
-    "title": "Gets himself out of shallow snow",
+    "title": "He pulls himself out of the snow",
     "story": "He clears his face and frees his shoulder. With his knee still mobile, he works out of the loose edge and reports the slide from a stable spot.",
     "phase": "burial",
     "ending": "self"
@@ -327,7 +327,7 @@ export const scenes = {
   "snow-shallow-signal": {
     "parent": "snow-shallow",
     "choice": "Clear your face and signal with your free hand",
-    "title": "Visible at the surface",
+    "title": "His glove is visible above the snow",
     "story": "He clears his mouth and lifts his free glove above the debris. Patrol can look for it as they approach.",
     "phase": "burial"
   },
@@ -365,7 +365,7 @@ export const scenes = {
   "snow-full": {
     "parent": "snow-start",
     "choice": "Full burial, limbs immobilized",
-    "title": "Critically buried, no air pocket",
+    "title": "Fully buried without an air pocket",
     "story": "Snow covers his head and chest. There is no air pocket. His arms and legs are pinned, and he cannot reach his phone.",
     "phase": "burial"
   },

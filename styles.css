@@ -164,11 +164,27 @@ h1 {
 .scene-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 13px; }
 .phase { color: var(--accent); }
 .scene[data-outcome="pass"] .phase { color: #326451; }
+.score {
+  margin: 0;
+  padding: 5px 10px;
+  border: 1px solid #88978c60;
+  border-radius: 6px;
+  background: #edf1e9;
+  color: var(--ink);
+  font-size: .88rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.score strong { font-size: 1.1rem; }
 .scene h2 { font-size: clamp(1.7rem, 2.65vw, 3rem); line-height: 1.1; margin-bottom: 12px; letter-spacing: -0.032em; }
 .scene h2:focus { outline: none; }
-.scene-story, .scene-detail { line-height: 1.49; font-size: clamp(1rem, 1.21vw, 1.24rem); margin-bottom: 15px; white-space: pre-line; }
-.scene-story { color: #314543; }
-.scene-detail { color: #4f605c; }
+.scene-context {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .timer {
   display: grid;
   gap: 5px;
@@ -299,7 +315,6 @@ dialog .primary { margin-top: 3px; }
   .top-actions { gap: 3px 10px; }
   .text-button { font-size: 0.77rem; }
   .scene { width: calc(100% - 28px); margin: auto 14px max(20px, env(safe-area-inset-bottom)); padding: 15px 15px 16px; }
-  .scene-story, .scene-detail { font-size: .95rem; margin-bottom: 11px; }
   .game[data-view="run"] .location { display: none; }
   .game[data-view="run"] { padding-top: 0; }
   .intro-copy { text-shadow: 0 1px 7px #fffff6; }

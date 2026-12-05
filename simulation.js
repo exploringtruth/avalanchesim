@@ -1,4 +1,4 @@
-import { scenes } from './scenes.js?v=choice-scenes';
+import { scenes } from './scenes.js?v=scene-headings';
 
 const slideEntries = {
   'opening-timeout': { lastSeen: true },
@@ -72,6 +72,12 @@ export function automaticNext(run, id) {
   return null;
 }
 
+export function endingScore(id, ending) {
+  if (id === 'avoid-closed-trail') return 100;
+  if (id === 'snow-air-rescue' || id === 'snow-full-rescue') return 45;
+  return { ski: 85, self: 75, patrol: 65, fatal: 0 }[ending];
+}
+
 export function burialWheel(run) {
   return {
     title: 'How the snow settles',
@@ -100,8 +106,8 @@ export function rescuePlan(run, random = Math.random) {
       : 'The bend hid the skier. Patrol sweeps a wider area for surface clues.';
   const phases = [
     { name: 'Approach', minutes: arrival, story: 'Patrol checks the slope and picks a safe approach.' },
-    { name: 'Search', minutes: scan, story: searchStory },
-    { name: 'Probe', minutes: probe, story: 'The team probes the likely spot to pinpoint the skier.' },
+    { name: 'Search', minutes: scan, story: searchStory + ' Patrol follows the signal from his transmitting beacon.' },
+    { name: 'Probe', minutes: probe, story: 'Patrol confirms the location with a probe before digging.' },
     { name: 'Dig', minutes: dig, story: 'Patrol digs through about ' + depth + ' cm of debris to reach the skier.' }
   ];
   return { phases, total: arrival + scan + probe + dig, depth };
