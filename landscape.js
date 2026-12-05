@@ -1,5 +1,25 @@
 const TAU = 2 * Math.PI;
 
+function smoothStep(progress) {
+  const fraction = Math.min(1, Math.max(0, progress));
+  return fraction * fraction * (3 - 2 * fraction);
+}
+
+function skiPace(width) {
+  return Math.max(230, Math.min(440, width * .51));
+}
+
+function runoutHeight(position, ride) {
+  const slope = position - ride.runoutStart;
+  const transition = ride.runoutLength;
+  const finishPitch = .032;
+  if (slope <= 0) return slope * ride.startPitch;
+  if (slope < transition) {
+    return slope * (ride.startPitch + (finishPitch - ride.startPitch) * slope / (2 * transition));
+  }
+  return transition * (ride.startPitch + finishPitch) / 2 + (slope - transition) * finishPitch;
+}
+
 const ridges = [
   { rise: .17, base: .44, spacing: .19, parallax: .085, color: '#bdc7ca', face: '#aebabe', snow: '#f6f7f5' },
   { rise: .23, base: .54, spacing: .25, parallax: .16, color: '#a2afb1', face: '#8c9ca0', snow: '#fafbf9' },
@@ -36,19 +56,20 @@ function circle(ctx, x, y, radius, color) {
   ctx.fill();
 }
 
-function drawSkier(ctx, x, y, scale, tilt, tumble, motion, airbag, turn = 0) {
+function drawSkier(ctx, x, y, scale, tilt, tumble, motion, airbag, upright = 0) {
   const ink = '#263237';
   const jacket = '#f1b68c';
   const helmet = '#f5ad35';
   const bob = Math.sin(motion) * 1.4;
   const carve = Math.sin(motion * .54) * 2;
-  const hip = [-15 + carve, -30 + bob];
-  const shoulder = [8 + carve, -48 + bob];
+  const hip = [-15 + 11 * upright + carve, -30 - 5 * upright + bob];
+  const shoulder = [8 - 5 * upright + carve, -48 - 5 * upright + bob];
+  const head = [16 - 11 * upright, -57 - 8 * upright + bob];
 
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(tilt + tumble);
-  ctx.scale(scale * (1 - turn * .48), scale);
+  ctx.scale(scale, scale);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
@@ -62,18 +83,99 @@ function drawSkier(ctx, x, y, scale, tilt, tumble, motion, airbag, turn = 0) {
   line(ctx, [[-13,-1],[8,-15-bob*.4],hip,shoulder,[23,-34],[32,-36]], '#f8f8f0', 8.7);
   line(ctx, [[-13,-1],[8,-15-bob*.4],hip,shoulder,[23,-34],[32,-36]], ink, 5.1);
   line(ctx, [[-22,1],[-4,-13+bob*.2],hip], '#536364', 3.8);
-  line(ctx, [[-12,-31+bob],[4,-45+bob]], jacket, 6.4);
-  line(ctx, [[3,-45+bob],[14,-33],[27,-27]], '#647474', 2.8);
+  line(ctx, [hip, shoulder], jacket, 6.4);
+  line(ctx, [shoulder,[14,-33],[27,-27]], '#647474', 2.8);
   line(ctx, [[32,-36],[4,5]], '#536269', 1.7);
   line(ctx, [[4,5],[9,5]], '#536269', 1.8);
-  circle(ctx, 16, -57 + bob, 9, ink);
-  circle(ctx, 16, -57 + bob, 7.1, helmet);
-  line(ctx, [[17,-55+bob],[23,-54+bob]], '#304040', 3.3);
+  circle(ctx, ...head, 9, ink);
+  circle(ctx, ...head, 7.1, helmet);
+  line(ctx, [[head[0]+1,head[1]+2],[head[0]+7,head[1]+3]], '#304040', 3.3);
 
   if (airbag) {
     line(ctx, [[-15,-37+bob],[-11,-47+bob]], '#d77848', 10);
     circle(ctx, -19, -49 + bob, 10, '#e4804b');
     circle(ctx, -25, -49 + bob, 7, '#f3a560');
+  }
+  ctx.restore();
+}
+
+function drawTurningSkier(ctx, x, y, scale, slope, yaw, airbag) {
+  const cos = Math.cos(yaw);
+  const sin = Math.sin(yaw);
+  const project = ([forward, vertical, lateral]) => [
+    forward * cos - lateral * sin,
+    vertical + (forward * sin + lateral * cos) * .53
+  ];
+  const stroke = (points, color, width) => line(ctx, points.map(project), color, width);
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(slope * cos - .13 * sin);
+  ctx.scale(scale, scale);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  ctx.fillStyle = '#3444472f';
+  ctx.beginPath();
+  ctx.ellipse(0, 4, 27, 7 + sin * 5, 0, 0, TAU);
+  ctx.fill();
+
+  if (airbag) circle(ctx, ...project([-21,-39,0]), 13, '#e4804b');
+
+  for (const side of [-1, 1]) {
+    const lateral = side * 10;
+    const ski = [[-34,0,lateral],[-19,2,lateral],[28,2,lateral],[38,-3,lateral]];
+    stroke(ski, '#fffef8', 7);
+    stroke(ski, '#dc7431', 3.7);
+    const leg = [[-10,0,lateral],[7,-15,lateral],[-15,-30,side*7]];
+    stroke(leg, '#fffef5', 7.5);
+    stroke(leg, '#2b383a', 5);
+    const hand = [25,-29,side*19];
+    stroke([[4,-47,side*8],[14,-37,side*16],hand], '#405353', 4.2);
+    stroke([hand,[5,4,side*26]], '#536269', 1.6);
+  }
+  stroke([[-15,-30,0],[8,-49,0]], '#273438', 11);
+  stroke([[-13,-32,0],[5,-47,0]], '#f1b68c', 7.4);
+  const head = project([15,-58,0]);
+  circle(ctx, ...head, 10.9, '#263237');
+  circle(ctx, ...head, 8.7, '#f5ad35');
+  stroke([[19,-56,-7],[22,-56,0],[19,-56,7]], '#304040', 3.6);
+  ctx.restore();
+}
+
+function drawSnowmobile(ctx, x, y, scale, tilt, facing, { passenger = false, sled = false } = {}) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(tilt);
+  ctx.scale(scale * facing, scale);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  line(ctx, [[-32,-2],[-19,-4],[4,-4],[11,-8]], '#303b38', 9);
+  line(ctx, [[-32,-2],[-19,-4],[4,-4]], '#687671', 2);
+  for (const wheel of [-26, -17, -8, 1]) circle(ctx, wheel, -4, 2.3, '#9baaa2');
+  line(ctx, [[18,-1],[42,0],[49,-4]], '#495650', 4.3);
+  line(ctx, [[23,-13],[31,-2]], '#485751', 3);
+  polygon(ctx, [[-35,-11],[-28,-21],[-2,-22],[9,-19],[17,-27],[31,-26],[44,-12],[23,-8],[-28,-7]], '#aa4d37');
+  polygon(ctx, [[-28,-21],[-3,-22],[6,-18],[-25,-16]], '#3c4a45');
+  polygon(ctx, [[19,-26],[16,-39],[26,-34],[32,-26]], '#a9c4bd');
+  line(ctx, [[5,-23],[15,-32],[21,-32]], '#495752', 3);
+  line(ctx, [[30,-23],[37,-19]], '#ffdc87', 3.4);
+  if (passenger) {
+    line(ctx, [[-27,-16],[-20,-23],[-23,-37]], '#4b5a54', 4.4);
+    line(ctx, [[-23,-36],[-15,-44]], '#e8a379', 6.4);
+    circle(ctx, -16, -51, 5.6, '#f5ad35');
+  }
+  line(ctx, [[-12,-17],[-2,-22],[-7,-34]], '#374641', 4.7);
+  line(ctx, [[-7,-34],[2,-46]], '#d4795c', 7);
+  line(ctx, [[1,-44],[7,-35],[17,-31]], '#875747', 3.9);
+  circle(ctx, 3, -53, 6.8, '#3c4c45');
+  circle(ctx, 4, -54, 5.1, '#f9f9ed');
+  if (sled) {
+    line(ctx, [[-34,-6],[-51,-3]], '#5a6c63', 1.5);
+    line(ctx, [[-95,3],[-88,5],[-54,5],[-49,0]], '#ac503a', 3.5);
+    polygon(ctx, [[-92,2],[-86,-6],[-55,-6],[-52,2]], '#daa174');
+    line(ctx, [[-85,-6],[-76,-10],[-62,-9]], '#526861', 4.5);
+    circle(ctx, -58, -9, 4.3, '#f1ae4a');
   }
   ctx.restore();
 }
@@ -99,7 +201,10 @@ function drawPatrol(ctx, x, y, scale, time, working) {
 
 export function createLandscape(canvas, reducedMotion) {
   const ctx = canvas.getContext('2d');
-  if (!ctx) return { setStage() {}, setAirbag() {}, turnTowardEdge() {} };
+  if (!ctx) return {
+    setStage() {}, setAirbag() {}, turnTowardEdge() {}, setDecisionSlowMotion() {},
+    skiToBase(_mode, onArrive) { onArrive(); }
+  };
   let width = 0;
   let height = 0;
   let scale = 1;
@@ -121,6 +226,9 @@ export function createLandscape(canvas, reducedMotion) {
   let covered = 0;
   let last;
   let clock = 0;
+  let presentationTime = 0;
+  let slowMotion = false;
+  let baseRide = null;
   let burial = 'none';
   let searchPhase = '';
   let patroller = 22;
@@ -149,6 +257,9 @@ export function createLandscape(canvas, reducedMotion) {
     const mobile = width < 650;
     const focus = anchorX();
     const anchorY = height * (mobile ? .67 - .245 * view : .59 - .025 * view);
+    if (baseRide) {
+      return anchorY + runoutHeight(distance+x-focus,baseRide) - runoutHeight(distance,baseRide);
+    }
     const pitch = .89 - .67 * settled;
     return anchorY + (x - focus) * pitch;
   }
@@ -419,23 +530,64 @@ export function createLandscape(canvas, reducedMotion) {
   }
 
   function turnPose() {
-    if (!turnLength) return { bank: 0, shift: 0, pitch: 0, roll: 0 };
-    const progress = Math.min(1, (clock-turnStart)/turnLength);
-    const bank = Math.pow(Math.sin(Math.PI*progress), .85);
-    const cameraProgress = Math.max(0,(progress-.52)/.48);
-    const roll = Math.sin(Math.PI*cameraProgress) * .10;
-    return { bank, shift: bank*Math.min(68,width*.082), pitch: -.78*bank, roll };
+    if (!turnLength) return { yaw: 0, depth: 0, orbit: 0 };
+    const progress = Math.min(1, (presentationTime-turnStart)/turnLength);
+    const skiYaw = smoothStep(progress/.42);
+    const cameraYaw = smoothStep((progress-.56)/.44);
+    return {
+      yaw: Math.PI*.48*(skiYaw-cameraYaw),
+      depth: skiYaw*(1-cameraYaw),
+      orbit: Math.sin(Math.PI*cameraYaw)
+    };
   }
 
-  function drawCarve(x, bank) {
-    if (bank < .08) return;
-    const arc = [];
-    for (let i = 0; i <= 13; i++) {
-      const part = i / 13;
-      const p = x - (1-part) * 116 * scale;
-      arc.push([p,surface(p)+bank*scale*(39*Math.sin(Math.PI*part*.85)-15*part)]);
+  function drawCarve(x, turn) {
+    if (turn.depth < .06) return;
+    for (const offset of [-4, 4]) {
+      const arc = [];
+      for (let i = 0; i <= 18; i++) {
+        const fraction = i / 18;
+        const point = x - (1-fraction) * 112 * scale;
+        const forward = turn.depth * 63 * scale * fraction * fraction;
+        arc.push([point+offset*scale*fraction, surface(point)+forward]);
+      }
+      line(ctx,arc,'#717d73a5',1.95*scale);
     }
-    line(ctx,arc,'#717d73a5',2.6*scale);
+  }
+
+  function baseArea() {
+    if (!baseRide) return;
+    const focus = anchorX();
+    const lodgeX = focus + baseRide.finish - distance - 106*scale;
+    if (lodgeX > width + 134*scale) return;
+    const y = surface(lodgeX);
+    ctx.save();
+    ctx.translate(lodgeX,y);
+    ctx.scale(scale,scale);
+
+    polygon(ctx, [[-63,1],[-62,-40],[56,-40],[57,1]], '#758d85');
+    polygon(ctx, [[-64,-38],[-34,-64],[31,-64],[66,-38]], '#fdfbf2');
+    polygon(ctx, [[-65,-38],[65,-38],[57,-33],[-61,-33]], '#4d645b');
+    ctx.fillStyle = '#3e574f';
+    ctx.fillRect(-12,-23,18,24);
+    ctx.fillStyle = '#f4e4b3';
+    ctx.fillRect(-39,-22,17,10);
+    ctx.fillRect(18,-22,17,10);
+    ctx.fillStyle = '#263e36';
+    ctx.font = '800 9px system-ui';
+    ctx.textAlign = 'center';
+    ctx.fillText('BASE LODGE',0,-24);
+    ctx.restore();
+
+    const signX = focus + baseRide.finish - distance + 39*scale;
+    const signY = surface(signX);
+    line(ctx, [[signX,signY],[signX,signY-36*scale]], '#4c6258', 3*scale);
+    ctx.fillStyle = '#486450';
+    ctx.fillRect(signX-20*scale,signY-41*scale,40*scale,14*scale);
+    ctx.fillStyle = '#fffdf0';
+    ctx.font = '800 ' + Math.round(8*scale) + 'px system-ui';
+    ctx.textAlign = 'center';
+    ctx.fillText('BASE',signX,signY-31*scale);
   }
 
   function spray(heroX) {
@@ -479,61 +631,114 @@ export function createLandscape(canvas, reducedMotion) {
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.save();
     const turn = turnPose();
-    if (shake > .08 || turn.roll > .001) {
-      const dx = Math.sin(clock*69) * shake;
-      const dy = Math.sin(clock*94 + .8) * shake * .66;
-      ctx.translate(width/2+dx,height/2+dy);
-      ctx.rotate(turn.roll + Math.sin(clock*57) * shake / 980);
+    if (shake > .08 || turn.orbit > .001) {
+      const dx = Math.sin(presentationTime*69) * shake;
+      const dy = Math.sin(presentationTime*94 + .8) * shake * .66;
+      ctx.translate(width/2+dx-turn.orbit*width*.045,height/2+dy);
+      ctx.transform(1-turn.orbit*.08,0,turn.orbit*.17,1,0,0);
+      ctx.rotate(turn.orbit*.05 + Math.sin(presentationTime*57) * shake / 980);
       ctx.translate(-width/2,-height/2);
     }
     sky();
     mountains();
     terrain();
+    baseArea();
     speedStreaks();
 
-    const heroX = anchorX() + turn.shift;
-    const heroY = surface(heroX);
+    const heroX = anchorX() - turn.depth*Math.min(40,width*.045);
+    const heroY = surface(heroX) + turn.depth*63*scale;
     const slope = Math.atan2(surface(heroX+12)-surface(heroX-12),24);
     if (stage === 'junction') closure(signPosition - distance);
     if (stage === 'release') fracture();
     avalanche();
-    spray(heroX);
-    drawCarve(heroX,turn.bank);
+    if (!baseRide || baseRide.mode === 'ski' || baseRide.mode === 'escort') {
+      spray(heroX);
+    }
+    drawCarve(heroX,turn);
 
-    if (burial === 'none' || burial === 'pending') {
+    if (baseRide?.mode === 'ride' || baseRide?.mode === 'sled') {
+      drawSnowmobile(ctx,heroX,heroY,scale,slope,1,{
+        passenger: baseRide.mode === 'ride',
+        sled: baseRide.mode === 'sled'
+      });
+    } else if (burial === 'none' || burial === 'pending') {
       const push = burial === 'pending' ? covered * 115 * scale : 0;
       const lift = stage === 'flow' ? snowFlow * 28 * scale : 0;
-      drawSkier(ctx,heroX,heroY+push-lift,scale,slope+turn.pitch,tumble,
-        speed > 25 ? clock*10 : 0,airbag,turn.bank);
+      if (turn.yaw > .025) {
+        drawTurningSkier(ctx,heroX,heroY-lift,scale*(1+turn.depth*.35),slope,turn.yaw,airbag);
+      } else {
+        const upright = !baseRide ? 0 : reducedMotion ? 1
+          : smoothStep((baseRide.elapsed-baseRide.cruise)/baseRide.brake);
+        drawSkier(ctx,heroX,heroY+push-lift,scale,slope,tumble,speed > 25 ? clock*10 : 0,airbag,upright);
+      }
+      if (baseRide?.mode === 'escort') {
+        const escortX = heroX - 74*scale;
+        drawSnowmobile(ctx,escortX,surface(escortX),scale*.77,slope,1);
+      }
     }
 
     drawMound(anchorX());
     drawExposedBody(anchorX());
 
     if (stage === 'rescue' || stage === 'ending') {
-      const working = searchPhase === 'Probe' || searchPhase === 'Dig';
-      const stride = stage === 'rescue' ? clock : 0;
-      for (let i = 0; i < 2; i++) {
-        const x = anchorX() + (patroller + i*37) * scale;
-        drawPatrol(ctx,x,Math.min(surface(x),moundTop(x,anchorX())),scale,stride+i*.35,working);
+      const arriving = stage === 'rescue' && searchPhase === 'Approach';
+      const position = arriving ? patroller : 60;
+      const mobileX = anchorX() + position*scale;
+      const mobileSlope = Math.atan2(surface(mobileX+12)-surface(mobileX-12),24);
+      drawSnowmobile(ctx,mobileX,Math.min(surface(mobileX),moundTop(mobileX,anchorX())),scale*.8,mobileSlope,-1);
+      if (!arriving) {
+        const working = searchPhase === 'Probe' || searchPhase === 'Dig';
+        const stride = stage === 'rescue' || working ? clock : 0;
+        for (let i = 0; i < 2; i++) {
+          const x = anchorX() + (patroller-7 + i*25) * scale;
+          drawPatrol(ctx,x,Math.min(surface(x),moundTop(x,anchorX())),scale,stride+i*.35,working);
+        }
       }
     }
     ctx.restore();
   }
 
+  function updateBaseRide(dt) {
+    if (!baseRide) return null;
+    const ride = baseRide;
+    const duration = reducedMotion ? .95 : ride.cruise + ride.brake;
+    ride.elapsed = Math.min(duration, ride.elapsed + dt);
+    const complete = ride.elapsed >= duration;
+    const localTime = reducedMotion ? ride.cruise + ride.brake : ride.elapsed;
+    const cruiseTime = Math.min(localTime,ride.cruise);
+    const brakeTime = Math.max(0,localTime-ride.cruise);
+    distance = ride.from + ride.pace*(cruiseTime+brakeTime-brakeTime*brakeTime/(2*ride.brake));
+    speed = ride.pace*(1-brakeTime/ride.brake);
+
+    if (complete && stage === 'base-descent') {
+      stage = 'at-base';
+      distance = ride.finish;
+      speed = 0;
+      if (reducedMotion) ride.elapsed = ride.cruise + ride.brake;
+      return ride.onArrive;
+    }
+    return null;
+  }
+
   function frame(time) {
     const dt = Math.min(.12,last === undefined ? 0 : (time-last)/1000);
     last = time;
-    if (!reducedMotion) clock += dt;
-    const moving = ['idle', 'ski', 'release', 'flow', 'escape'].includes(stage);
+    presentationTime += dt;
+    const playback = slowMotion ? .23 : 1;
+    if (!reducedMotion) clock += dt * playback;
+    const moving = ['idle', 'ski', 'release', 'flow'].includes(stage);
     const onSlope = moving || stage === 'junction';
-    const pace = Math.max(230, Math.min(440, width * .51));
     const follow = reducedMotion ? 1 : 1 - Math.exp(-dt * 4.8);
     view += ((stage === 'idle' ? 0 : 1) - view) * follow;
     settled += ((onSlope ? 0 : 1) - settled) * follow;
-    speed = reducedMotion ? 0 : moving ? pace : speed * Math.exp(-dt * 6);
-    if (speed < .5) speed = 0;
-    distance += speed * dt;
+    let arrived = null;
+    if (stage === 'base-descent') {
+      arrived = updateBaseRide(dt);
+    } else {
+      speed = reducedMotion ? 0 : moving ? skiPace(width)*playback : speed * Math.exp(-dt * 6);
+      if (speed < .5) speed = 0;
+      distance += speed * dt;
+    }
     snowFlow += ((stage === 'release' ? .79 : stage === 'flow' ? 1 : 0) - snowFlow) * follow;
     const unit = Math.min(width,height);
     const approaching = -unit * (.22 + .44 * Math.exp(-Math.max(0,clock-releaseTime)*1.35));
@@ -546,19 +751,21 @@ export function createLandscape(canvas, reducedMotion) {
     covered += ((burial === 'none' || burial === 'recovered' ? 0 : 1) - covered) * follow;
 
     if (stage === 'rescue' && searchPhase === 'Approach') {
-      const progress = reducedMotion ? 1 : Math.min(1,(clock-phaseStart)/phaseLength);
-      patroller = patrolOrigin + (21-patrolOrigin) * progress;
+      const progress = reducedMotion ? 1 : Math.min(1,(presentationTime-phaseStart)/phaseLength);
+      patroller = patrolOrigin + (60-patrolOrigin) * progress;
     } else if (stage === 'rescue' || stage === 'ending') {
-      const patrolTarget = searchPhase === 'Search' ? 32+Math.sin(clock*2)*26 : 21;
+      const patrolTarget = searchPhase === 'Search' ? 23+Math.sin(clock*2)*21 : 16;
       patroller += (patrolTarget-patroller) * (reducedMotion ? 1 : follow*.6);
     }
     draw();
     window.requestAnimationFrame(frame);
+    arrived?.();
   }
   window.requestAnimationFrame(frame);
 
   return {
     setStage(value, details = {}) {
+      baseRide = null;
       if (value === 'release' && stage !== 'release' && stage !== 'flow') {
         releaseTime = clock;
         const uphill = Math.min(width*.39,height*.47);
@@ -573,7 +780,7 @@ export function createLandscape(canvas, reducedMotion) {
           patrolOrigin = (width-anchorX()) / scale + 72;
           patroller = patrolOrigin;
         }
-        if (searchPhase !== details.searchPhase || stage !== 'rescue') phaseStart = clock;
+        if (searchPhase !== details.searchPhase || stage !== 'rescue') phaseStart = presentationTime;
         if (details.phaseMs) phaseLength = details.phaseMs / 1000;
       }
       if (value === 'idle') turnLength = 0;
@@ -583,9 +790,27 @@ export function createLandscape(canvas, reducedMotion) {
       searchPhase = details.searchPhase ?? '';
     },
     setAirbag(value) { airbag = value; },
+    setDecisionSlowMotion(value) { slowMotion = value; },
     turnTowardEdge(milliseconds) {
-      turnStart = clock;
+      turnStart = presentationTime;
       turnLength = reducedMotion ? 0 : milliseconds / 1000;
+    },
+    skiToBase(mode, onArrive) {
+      const pace = skiPace(width) * (mode === 'ride' || mode === 'sled' ? .72 : 1);
+      const cruise = 2.65;
+      const brake = 1;
+      baseRide = {
+        mode, onArrive, pace, cruise, brake, elapsed: 0, from: distance,
+        startPitch: .89 - .67 * settled,
+        runoutStart: distance + pace * 1.52, runoutLength: pace * .94,
+        finish: distance + pace * (cruise + brake / 2)
+      };
+      stage = 'base-descent';
+      burial = 'none';
+      searchPhase = '';
+      turnLength = 0;
+      slowMotion = false;
+      airbag = false;
     }
   };
 }

@@ -27,6 +27,8 @@ a { color: inherit; text-underline-offset: 0.16em; }
 .game {
   position: relative;
   isolation: isolate;
+  --skier-track-x: 76.5%;
+  --panel-clearance: clamp(64px, 6.85vw, 136px);
   display: flex;
   flex-direction: column;
   min-height: 100vh;
@@ -137,8 +139,8 @@ h1 {
 }
 .gear input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 .scene {
-  width: min(490px, calc(100% - 40px));
-  margin: auto 0 clamp(47px, 7vh, 78px) clamp(20px, 4.5vw, 72px);
+  width: min(490px, calc(var(--skier-track-x) - var(--panel-clearance) - 22px));
+  margin: auto calc(100% - var(--skier-track-x) + var(--panel-clearance)) auto auto;
   padding: 20px 22px 21px;
   border: 1px solid #5c6d6747;
   border-radius: 13px;
@@ -151,6 +153,7 @@ h1 {
 .scene.visible { opacity: 1; transform: translateY(0); }
 .scene-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
 .phase { color: var(--accent); }
+.scene[data-outcome="pass"] .phase { color: #326451; }
 .scene h2 { font-size: clamp(1.5rem, 3vw, 2rem); line-height: 1.12; margin-bottom: 9px; letter-spacing: -0.025em; }
 .scene h2:focus { outline: none; }
 .scene-story, .scene-detail { line-height: 1.49; font-size: 0.94rem; margin-bottom: 12px; white-space: pre-line; }
@@ -272,6 +275,7 @@ dialog h2 { margin-bottom: 12px; }
 dialog p { line-height: 1.5; color: var(--muted); }
 dialog .primary { margin-top: 3px; }
 @media (max-width: 650px) {
+  .game { --skier-track-x: 70%; }
   .shade {
     background: linear-gradient(90deg, #fffefab3 0%, #fffefa00 91%),
       linear-gradient(0deg, #edf0e54c, transparent 26%, transparent 76%, #f9fbf260);

@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#eef3ee">
   <meta name="description" content="A side-view avalanche decision game. Ski the chute and see how terrain, burial and rescue shape the outcome.">
   <title>Avalanche Simulator</title>
-  <link rel="stylesheet" href="./styles.css?v=heartbeat">
-  <script type="module" src="./game.js?v=chute-motion"></script>
+  <link rel="stylesheet" href="./styles.css?v=base-run">
+  <script type="module" src="./game.js?v=base-run"></script>
 </head>
 <body>
   <main class="game" data-view="home">
@@ -69,7 +69,7 @@
   <dialog id="about" aria-labelledby="about-title">
     <form method="dialog">
       <h2 id="about-title">How to play</h2>
-      <p>Pick an action while it’s available. Countdown seconds are slowed for play. When snow or chance controls the outcome, the wheel spins on its own.</p>
+      <p>Pick an action before the countdown reaches zero. The scene slows while you choose. When snow or chance controls the outcome, the wheel spins on its own.</p>
       <p>When patrol has to search, the rescue clock advances in game minutes. The wheel uses observed burial groups. Search and digging times are modeled for this scenario.</p>
       <p>Follow posted trail closures. This simulation uses a fictional ski area.</p>
       <button class="primary" value="close">Back to the game</button>

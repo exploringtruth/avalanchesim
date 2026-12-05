@@ -2,7 +2,7 @@ import {
   airbagAvailable, applyScene, automaticNext, burialWheel, createRun,
   getChoices, rescuePlan, survivalWheel, wheelOutcome
 } from './simulation.js';
-import { createLandscape } from './landscape.js?v=chute-motion';
+import { createLandscape } from './landscape.js?v=base-run';
 
 const byId = id => document.getElementById(id);
 const game = document.querySelector('.game');
@@ -50,7 +50,12 @@ const patrolCare = new Set([
   'edge-call', 'edge-walk', 'edge-sled', 'knee-call-patrol', 'binding-call-patrol', 'pinned-call-patrol'
 ]);
 const patrolApproachMs = 3300;
-const edgeTurnMs = 1650;
+const edgeTurnMs = 2320;
+const digOuts = new Map([
+  ['pinned-call-patrol', 'partial'], ['snow-pin-call', 'partial'], ['snow-shallow-patrol', 'glove']
+]);
+const sledReturns = new Set(['knee-call-patrol', 'edge-sled', 'snow-air-rescue', 'snow-full-rescue']);
+const mobileReturns = new Set(['binding-call-patrol', 'edge-walk']);
 const phaseLabels = { trail: 'Trail junction', slide: 'Moving snow', burial: 'Snow piles up' };
 
 let run;
@@ -71,6 +76,7 @@ function setLocation(text) {
 
 function cancelScene() {
   clearTimeout(pending);
+  landscape.setDecisionSlowMotion(false);
   cancelAnimationFrame(frame);
   spin?.cancel();
   heartbeat?.cancel();
@@ -118,16 +124,13 @@ function showTimer(value, label, fraction = 1) {
 
 function setStage(id, scene) {
   if (id === 'opening') landscape.setStage('junction');
-  else if (scene.ending === 'ski') landscape.setStage('escape');
   else if (scene.ending === 'slide') landscape.setStage('flow');
   else if (releaseScenes.has(id)) landscape.setStage('release');
   else if (partiallyCovered.has(id)) landscape.setStage('settle', { burial: partiallyCovered.get(id) });
   else if (scene.ending === 'fatal') landscape.setStage('ending', { burial: 'critical', searchPhase: 'Dig' });
-  else if (id === 'snow-air-rescue' || id === 'snow-full-rescue') landscape.setStage('ending', { burial: 'recovered' });
-  else if (patrolCare.has(id) || (scene.ending === 'patrol' && scene.phase === 'burial')) landscape.setStage('ending');
+  else if (patrolCare.has(id)) landscape.setStage('ending');
   else if (critical.has(id)) landscape.setStage('rescue', { burial: 'critical', searchPhase: 'Approach' });
   else if (scene.ending === 'snow' || id === 'snow-start') landscape.setStage('settle', { burial: 'pending' });
-  else if (id === 'snow-shallow-self') landscape.setStage('settle', { burial: 'recovered' });
   else if (shoulders.has(id)) landscape.setStage('settle');
   else landscape.setStage(scene.phase === 'slide' ? 'flow' : 'ski');
 }
@@ -136,8 +139,12 @@ function animateTurn(next) {
   const duration = reduced ? 0 : edgeTurnMs;
   cancelScene();
   phase.textContent = 'Carving toward the edge';
+  heading.textContent = 'Across the slope';
+  story.textContent = 'He pivots his skis toward the near edge and carves away from the fall line.';
+  showDetail('');
   timer.hidden = true;
   choices.replaceChildren();
+  heading.focus({ preventScroll: true });
   landscape.turnTowardEdge(duration);
   pending = setTimeout(() => enter(next), duration);
 }
@@ -158,6 +165,63 @@ function callPatrol(next) {
   pending = setTimeout(() => enter(next), duration);
 }
 
+function addReplay() {
+  const replay = document.createElement('button');
+  replay.type = 'button';
+  replay.className = 'primary';
+  replay.textContent = 'Play again';
+  replay.addEventListener('click', () => startRun(false));
+  choices.append(replay);
+}
+
+function travelToBase(id, scene) {
+  const mode = sledReturns.has(id) ? 'sled' : mobileReturns.has(id) ? 'ride' : scene.ending === 'patrol' ? 'escort' : 'ski';
+  const notes = {
+    ski: ['Skiing down to base', 'He follows the marked open trail into the base area.'],
+    escort: ['Skiing down with patrol', 'Patrol checks he can ski, then escorts him down the open trail.'],
+    ride: ['Riding down with patrol', 'Patrol takes him to base on the snowmobile.'],
+    sled: ['Rescue sled to base', 'Patrol tows the sled down the service route to the first-aid station.']
+  };
+  const summaries = {
+    ski: id === 'avoid-closed-trail'
+      ? 'You stayed on the open trail and reached the base safely.'
+      : 'You reached the base safely on the open trail.',
+    escort: 'Patrol checked you over and escorted you back to base.',
+    ride: 'You reached base with ski patrol.',
+    sled: 'Patrol brought you to the base first-aid station.'
+  };
+
+  const start = () => {
+    phase.textContent = 'Route to base';
+    [heading.textContent, story.textContent] = notes[mode];
+    heading.focus({ preventScroll: true });
+    setLocation('Open route to base');
+    landscape.skiToBase(mode, () => {
+      if (sceneId !== id || game.dataset.view !== 'run') return;
+      panel.dataset.outcome = 'pass';
+      phase.textContent = 'Simulation passed';
+      heading.textContent = 'You made it to base';
+      story.textContent = summaries[mode];
+      heading.focus({ preventScroll: true });
+      setLocation('Base area');
+      addReplay();
+    });
+  };
+
+  if (digOuts.has(id)) {
+    phase.textContent = 'Ski patrol';
+    landscape.setStage('ending', { burial: digOuts.get(id), searchPhase: 'Dig' });
+    pending = setTimeout(start, reduced ? 360 : 1500);
+  } else if (scene.ending === 'patrol') {
+    phase.textContent = 'Ski patrol';
+    [heading.textContent, story.textContent] = notes[mode];
+    landscape.setStage('ending', { burial: mode === 'sled' ? 'recovered' : 'none' });
+    pending = setTimeout(start, reduced ? 300 : 850);
+  } else {
+    start();
+  }
+}
+
 function enter(id) {
   cancelScene();
   const scene = applyScene(run, id);
@@ -165,7 +229,9 @@ function enter(id) {
   sceneId = id;
   const isTransfer = scene.ending === 'slide' || scene.ending === 'snow';
   const isEnding = scene.ending && !isTransfer;
-  phase.textContent = isEnding ? 'Run complete' : phaseLabels[scene.phase];
+  const toBase = ['ski', 'patrol', 'self'].includes(scene.ending);
+  delete panel.dataset.outcome;
+  phase.textContent = isEnding && !toBase ? 'Run complete' : phaseLabels[scene.phase];
   heading.textContent = scene.title;
   story.textContent = scene.story;
   heading.focus({ preventScroll: true });
@@ -174,6 +240,12 @@ function enter(id) {
   timer.hidden = true;
   chance.hidden = true;
   choices.replaceChildren();
+
+  if (toBase) {
+    travelToBase(id, scene);
+    return;
+  }
+
   setStage(id, scene);
   setLocation(id === 'opening' ? 'Upper chute' : run.lastSeen ? 'Upper slope' : 'Below the bend');
 
@@ -206,12 +278,7 @@ function enter(id) {
     return;
   }
   if (isEnding) {
-    const replay = document.createElement('button');
-    replay.type = 'button';
-    replay.className = 'primary';
-    replay.textContent = 'Play again';
-    replay.addEventListener('click', () => startRun(false));
-    choices.append(replay);
+    addReplay();
     return;
   }
 
@@ -236,6 +303,8 @@ function enter(id) {
     });
   }
   if (options.timeout) {
+    landscape.setDecisionSlowMotion(true);
+    phase.textContent += ' · Slow motion';
     timeoutScene = options.timeout.id;
     const length = options.timeout.seconds * 1000;
     deadline = performance.now() + length;
