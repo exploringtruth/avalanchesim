@@ -242,7 +242,9 @@ function drawRockSkier(ctx, x, y, scale, slope, rockX, rockY, {seconds, sway, pu
   const farKnee = joint(far.knee,sit([hip[0]+24,hip[1]+3],[12,4]),'farKnee');
   const nearBoot = joint(near.ankle,sit([hip[0]+35+sway*.5-17*freed,hip[1]+26+10*injured],[27-8*freed,30+6*injured]),'nearBoot');
   const farBoot = joint(far.ankle,sit([hip[0]+29-sway*.45,hip[1]+14],[23,21]),'farBoot');
-  const restingHand = sit([nearHand[0]+injured*(nearKnee[0]-nearHand[0]-2),nearKnee[1]*injured],[16,5]);
+  const restingHand = sit([nearHand[0]+injured*(nearKnee[0]-nearHand[0]-2),nearKnee[1]*injured],[14,3]);
+  const nearElbow = sit([shoulder[0]-13,shoulder[1]-6],[shoulder[0]+12,shoulder[1]+17]);
+  const farElbow = sit([shoulder[0]+14,shoulder[1]-7],[shoulder[0]-7,shoulder[1]+16]);
   const frontGlove = joint(near.hand,[restingHand[0]+(restingHead[0]-restingHand[0]-3)*call,
     restingHand[1]+(restingHead[1]-restingHand[1]+3)*call],'nearHand',reach);
   const backGlove = joint(far.hand,sit([farHand[0],farHand[1]-nearHand[1]],[-13,-1]),'farHand',reach);
@@ -255,21 +257,21 @@ function drawRockSkier(ctx, x, y, scale, slope, rockX, rockY, {seconds, sway, pu
   const farSki = bootFrame(farBoot,slope-hang*.25+sway*.012);
   const nearSki = bootFrame(nearBoot,slope+hang*.4-sway*.016);
   if (boarding && boarding.progress > 0) {
-    drawSki(ctx,bootFrame([30,34],slope-.12),'#8c674e');
+    drawSki(ctx,bootFrame([41,54],slope-.12),'#8c674e');
   } else {
     drawSki(ctx,farSki,'#8c674e');
   }
-  if (freed > .42 || (boarding && boarding.progress > 0)) drawSki(ctx,bootFrame([34,44],slope+.24),'#a97e61');
+  if (freed > .42 || (boarding && boarding.progress > 0)) drawSki(ctx,bootFrame([49,63],slope+.19),'#a97e61');
   else drawSki(ctx,nearSki,'#dc793d');
   line(ctx,[farBoot,farKnee,waist],'#536364',4.2);
   drawBoot(ctx,farSki,'#536364');
-  line(ctx,[chest,joint(far.elbow,[shoulder[0]+14,shoulder[1]-7],'farElbow',reach),backGlove],'#536364',4);
+  line(ctx,[chest,joint(far.elbow,farElbow,'farElbow',reach),backGlove],'#536364',4);
   line(ctx,[nearBoot,nearKnee,waist,chest], '#fffdf5',8.2);
   line(ctx,[nearBoot,nearKnee,waist,chest], '#263237',5.1);
   drawBoot(ctx,nearSki,'#263237');
   line(ctx,[waist,chest],'#f1b68c',6.4);
   if (airbag) circle(ctx,chest[0]-12,chest[1]+8,11,'#e4804b');
-  line(ctx,[chest,joint(near.elbow,[shoulder[0]-13,shoulder[1]-6],'nearElbow',reach),frontGlove],'#263237',4.8);
+  line(ctx,[chest,joint(near.elbow,nearElbow,'nearElbow',reach),frontGlove],'#263237',4.8);
   line(ctx,[chest,[head[0],head[1]+6]],'#263237',2.7);
   if (call > .08) {
     ctx.fillStyle = '#28393d';
