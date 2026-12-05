@@ -2,7 +2,7 @@ import {
   airbagAvailable, applyScene, automaticNext, burialWheel, createRun,
   endingScore, getChoices, rescuePlan, survivalWheel, wheelOutcome
 } from './simulation.js?v=beacon-choice';
-import { createLandscape, junctionStopMs } from './landscape.js?v=junction-rescue';
+import { createLandscape, junctionStopMs } from './landscape.js?v=marked-junction';
 
 const byId = id => document.getElementById(id);
 const game = document.querySelector('.game');

@@ -608,10 +608,10 @@ export function createLandscape(canvas, reducedMotion) {
     const expert = x-23*scale;
     const expertY = chuteSurface(expert);
     line(ctx,[[expert,expertY-21*scale],[expert,expertY-78*scale]],'#4a5250',3*scale);
-    trailSign(expert,expertY-76*scale,73,'#2e383c','◆ ◆  EXPERT ONLY');
+    trailSign(expert,expertY-76*scale,89,'#2e383c','◆ ◆  EXPERT ONLY');
 
-    const open = x-57*scale;
-    const openY = chuteSurface(open)+66*scale;
+    const open = x-88*scale;
+    const openY = chuteSurface(open)+80*scale;
     line(ctx,[[open,openY],[open,openY-24*scale]],'#4d6458',3*scale);
     trailSign(open,openY-23*scale,78,'#405e4c','↘  OPEN TRAIL');
   }
