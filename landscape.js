@@ -36,11 +36,11 @@ function circle(ctx, x, y, radius, color) {
   ctx.fill();
 }
 
-function drawSkier(ctx, x, y, scale, tilt, tumble, motion, airbag, buried) {
-  const ink = buried ? '#37464a' : '#263237';
-  const jacket = buried ? '#d9b398' : '#f1b68c';
-  const helmet = buried ? '#976e53' : '#f5ad35';
-  const bob = Math.sin(motion) * 2.8;
+function drawSkier(ctx, x, y, scale, tilt, tumble, motion, airbag, turn = 0) {
+  const ink = '#263237';
+  const jacket = '#f1b68c';
+  const helmet = '#f5ad35';
+  const bob = Math.sin(motion) * 1.4;
   const carve = Math.sin(motion * .54) * 2;
   const hip = [-15 + carve, -30 + bob];
   const shoulder = [8 + carve, -48 + bob];
@@ -48,7 +48,7 @@ function drawSkier(ctx, x, y, scale, tilt, tumble, motion, airbag, buried) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(tilt + tumble);
-  ctx.scale(scale, scale);
+  ctx.scale(scale * (1 - turn * .48), scale);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
@@ -99,7 +99,7 @@ function drawPatrol(ctx, x, y, scale, time, working) {
 
 export function createLandscape(canvas, reducedMotion) {
   const ctx = canvas.getContext('2d');
-  if (!ctx) return { setStage() {}, setAirbag() {} };
+  if (!ctx) return { setStage() {}, setAirbag() {}, turnTowardEdge() {} };
   let width = 0;
   let height = 0;
   let scale = 1;
@@ -107,8 +107,6 @@ export function createLandscape(canvas, reducedMotion) {
   let stage = 'idle';
   let airbag = false;
   let distance = 0;
-  let camera = 0;
-  let position = 0;
   let view = 0;
   let settled = 0;
   let snowFlow = 0;
@@ -116,11 +114,20 @@ export function createLandscape(canvas, reducedMotion) {
   let speed = 0;
   let shake = 0;
   let releaseTime = -10;
+  let releaseCrown = 0;
+  let frontOffset = 0;
+  let turnStart = 0;
+  let turnLength = 0;
+  let covered = 0;
   let last;
   let clock = 0;
   let burial = 'none';
   let searchPhase = '';
-  let patroller = -55;
+  let patroller = 22;
+  let patrolOrigin = 22;
+  let phaseStart = 0;
+  let phaseLength = 3.3;
+  let burialDepth = 80;
   let signPosition = 0;
 
   function resize() {
@@ -135,7 +142,7 @@ export function createLandscape(canvas, reducedMotion) {
   resize();
 
   function anchorX() {
-    return width * (width < 650 ? .68 : .70);
+    return width * (width < 650 ? .70 : .765);
   }
 
   function surface(x) {
@@ -143,9 +150,7 @@ export function createLandscape(canvas, reducedMotion) {
     const focus = anchorX();
     const anchorY = height * (mobile ? .67 - .245 * view : .59 - .025 * view);
     const pitch = .89 - .67 * settled;
-    const relief = (1 - settled * .75) * Math.min(9, height * .013);
-    const shape = offset => Math.sin(offset * .008) * relief + Math.sin(offset * .023) * relief * .25;
-    return anchorY + (x - focus) * pitch + shape(x + camera) - shape(focus + camera);
+    return anchorY + (x - focus) * pitch;
   }
 
   function sky() {
@@ -167,7 +172,7 @@ export function createLandscape(canvas, reducedMotion) {
     const sunRadius = Math.max(9, Math.min(width * .027, height * .035));
     circle(ctx, sunX, sunY, sunRadius, '#fffbec');
 
-    const cloudDistance = camera * .033;
+    const cloudDistance = distance * .033;
     for (let i = -1; i <= 4; i++) {
       const separation = Math.max(width * .46, 180);
       const base = Math.floor(cloudDistance / separation);
@@ -190,7 +195,7 @@ export function createLandscape(canvas, reducedMotion) {
   function mountains() {
     for (const [layer, ridge] of ridges.entries()) {
       const step = Math.max(width * ridge.spacing, 75);
-      const scroll = camera * ridge.parallax;
+      const scroll = distance * ridge.parallax;
       const first = Math.floor(scroll / step) - 2;
       const lastRidge = first + Math.ceil(width / step) + 6;
       const points = [];
@@ -218,29 +223,6 @@ export function createLandscape(canvas, reducedMotion) {
     }
   }
 
-  function pine(x, y, length, color) {
-    line(ctx, [[x,y],[x,y-length*.8]], '#768780', Math.max(1,length*.044));
-    for (let tier = 0; tier < 3; tier++) {
-      const top = y - length * (.98 - .19 * tier);
-      const spread = length * (.14 + .067 * tier);
-      polygon(ctx, [[x,top],[x-spread,top+length*.44],[x-spread*.08,top+length*.36],
-        [x+spread,top+length*.46]], color);
-    }
-  }
-
-  function valleyTrees() {
-    const step = Math.max(width * .095, 30);
-    const scroll = camera * .39;
-    const first = Math.floor(scroll / step) - 2;
-    const count = Math.ceil(width / step) + 5;
-    for (let offset = 0; offset < count; offset++) {
-      const i = first + offset;
-      const x = i * step - scroll + noise(i + 910) * step;
-      const y = height * (.53 + noise(i + 819) * .12);
-      pine(x,y,height * (.023 + .041 * noise(i + 761)),i % 3 === 0 ? '#5e7671' : '#718880');
-    }
-  }
-
   function terrain() {
     const lip = [[-65,surface(-65)]];
     for (let x = -60; x <= width + 68; x += 12) lip.push([x,surface(x)]);
@@ -254,10 +236,10 @@ export function createLandscape(canvas, reducedMotion) {
     for (let row = 0; row < 12; row++) {
       const depth = (14 + row * (row+3) * 2.5) * scale;
       const stride = row < 3 ? 41 : 68;
-      const offset = Math.floor(camera / stride);
+      const offset = Math.floor(distance / stride);
       for (let column = -3; column < width / stride + 3; column++) {
         const key = row * 311 + column + offset;
-        const x = column * stride - (camera - offset * stride) + noise(key + 12) * stride * .7;
+        const x = column * stride - (distance - offset * stride) + noise(key + 12) * stride * .7;
         const y = surface(x) + depth + noise(key + 107) * (row + 2) * 5;
         if (y < -15 || y > height + 25) continue;
         const reach = 6 + noise(key + 49) * (25 + row * 2);
@@ -299,44 +281,161 @@ export function createLandscape(canvas, reducedMotion) {
     ctx.fillText('CLOSED',x,surface(x)-25*scale);
   }
 
-  function fracture(x) {
-    const crest = x - Math.min(width*.19,180);
-    const edge = [];
-    for (let i = 0; i < 10; i++) {
-      const px = crest + (i - 4) * 13 * scale;
-      edge.push([px,surface(px)+9+noise(i + 101)*7*scale]);
-    }
-    const age = Math.max(0, clock - releaseTime);
-    ctx.globalAlpha = Math.max(.15, 1 - age * .44);
-    line(ctx, edge, '#3b4748', 2.7 * scale);
-    line(ctx, [edge[4],[edge[4][0]-7,edge[4][1]+14*scale],[edge[4][0]+6,edge[4][1]+20*scale]], '#596461', 1.5 * scale);
+  function fracture() {
+    const x = releaseCrown - distance;
+    const y = surface(x);
+    const edge = [[x-11*scale,y-8*scale],[x+4*scale,y-3*scale],[x-3*scale,y+8*scale],
+      [x+22*scale,y+14*scale],[x+19*scale,y+23*scale]];
+    ctx.globalAlpha = Math.max(0, 1 - (clock - releaseTime) * .43);
+    line(ctx, edge, '#626d6b', 3.4 * scale);
+    line(ctx, [[x-9*scale,y-12*scale],[x+9*scale,y-8*scale],[x+16*scale,y+6*scale]], '#fffef9', 2.6 * scale);
     ctx.globalAlpha = 1;
   }
 
-  function plume(heroX, strength) {
-    if (strength < .025) return;
-    const span = Math.min(width,height) * .63;
-    for (let i = 0; i < 12; i++) {
-      const phase = (clock * (.22 + noise(i + 770) * .19) + noise(i + 333)) % 1;
-      const x = heroX - span * (.12 + noise(i + 344)*.92 + (1-strength)*.15) + span * (.16 * phase);
-      const y = surface(x) - span * (.035 + noise(i + 557) * .16 + phase*.15);
-      const radius = span * (.073 + noise(i + 50)*.13) * (.7 + .3 * strength);
-      const cloud = ctx.createRadialGradient(x,y,2,x,y,radius);
-      cloud.addColorStop(0, '#fffef8');
-      cloud.addColorStop(.56, '#f3f6f0b0');
-      cloud.addColorStop(1, '#f7faf100');
-      ctx.globalAlpha = Math.min(.96, strength);
-      ctx.fillStyle = cloud;
-      ctx.fillRect(x-radius,y-radius,radius*2,radius*2);
+  function avalanche() {
+    if (snowFlow < .025) return;
+    const unit = Math.min(width, height);
+    const front = anchorX() + frontOffset;
+    const length = Math.max(115, unit * .82);
+    const back = front - length;
+    const thickness = Math.max(32, Math.min(168, unit * .24)) * snowFlow;
+    const ground = [];
+    const top = [];
+    const profile = part => Math.pow(Math.sin(Math.PI * part), .55) * (.76 + part * .25);
+    for (let i = 0; i <= 29; i++) {
+      const part = i / 29;
+      const x = back + length * part;
+      const y = surface(x);
+      const lump = 1 + .18 * Math.sin(clock * 4 - part * 17) + .15 * Math.sin(clock * 3 + part * 28);
+      ground.push([x, y + 11 * scale * profile(part)]);
+      top.push([x, y - thickness * profile(part) * lump]);
     }
-    ctx.globalAlpha = Math.min(.85, strength);
-    for (let i = 0; i < 67; i++) {
-      const phase = (clock * (.45 + noise(i)*.21) + noise(i+38)) % 1;
-      const px = heroX - span * (noise(i+101)*.66 + (1-phase)*.37);
-      const py = surface(px) - span * phase * noise(i+211)*.52;
-      circle(ctx, px, py, 1 + noise(i+52)*3.1, '#fffef8e6');
+
+    const fill = ctx.createLinearGradient(0, surface(front) - thickness * 2.5, 0, surface(front) + 12);
+    fill.addColorStop(0, '#fffefa');
+    fill.addColorStop(.64, '#eef1ea');
+    fill.addColorStop(1, '#b1bdb5');
+    ctx.globalAlpha = Math.min(1, snowFlow * 2.5);
+    polygon(ctx, [...top, ...ground.reverse()], fill);
+    line(ctx, top, '#b8c3bda8', 1.9 * scale);
+
+    for (let i = 0; i < 21; i++) {
+      const part = (.5 * clock + noise(i + 521)) % 1;
+      const x = back + length * part;
+      const y = surface(x) - thickness * profile(part) * (.28 + noise(i + 282) * .71);
+      if (x < -120 || x > width + 100) continue;
+      const size = Math.max(3, thickness * (.14 + noise(i + 186) * .34) * (1 - .46 * part));
+      const angle = clock * (1.7 + noise(i + 841) * 3) + noise(i + 9) * TAU;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      polygon(ctx, [[-size,-size*.24],[-size*.46,-size*.65],[size*.73,-size*.57],
+        [size,size*.15],[size*.40,size*.49],[-size*.68,size*.42]], '#a6b1a8');
+      polygon(ctx, [[-size,-size*.24],[-size*.46,-size*.65],[size*.73,-size*.57],
+        [size,size*.15],[-size*.44,size*.18]], i % 2 ? '#fffefa' : '#f2f4ee');
+      line(ctx, [[-size*.49,-size*.63],[size*.69,-size*.55]], '#fffefa', 2);
+      ctx.restore();
+
+      for (let flake = 0; flake < 2; flake++) {
+        const drift = (clock * (1.3 + noise(i) * .6) + noise(i * 7 + flake)) % 1;
+        const chipX = x + (drift - .45) * size * 2.9;
+        const chipY = y + -Math.sin(drift * Math.PI) * size * (.54 + flake);
+        const edge = size * (.08 + .09 * noise(flake + i + 71));
+        polygon(ctx, [[chipX,chipY-edge],[chipX+edge,chipY],[chipX,chipY+edge],
+          [chipX-edge,chipY]], flake % 2 ? '#d5ded5' : '#fffefa');
+      }
+    }
+
+    for (let i = 0; i < 19; i++) {
+      const phase = (clock * .74 + noise(i + 93)) % 1;
+      const x = front - length * (.27 * noise(i + 530) - phase * .09);
+      const y = surface(x) - thickness * (phase * .27 + .015);
+      circle(ctx, x, y, (1 - phase) * thickness * .12 + 2, '#fbfdf4d9');
     }
     ctx.globalAlpha = 1;
+  }
+
+  function moundTop(x, center) {
+    const radius = Math.min(145 * scale, width * .31);
+    const fraction = Math.min(1, Math.abs(x - center) / radius);
+    const heightOfMound = (burial === 'partial' ? 25 : burial === 'shallow' || burial === 'glove' ? 34
+      : Math.min(91, 37 + burialDepth * .32)) * covered * scale;
+    return surface(x) - Math.cos(Math.PI * fraction / 2) * heightOfMound;
+  }
+
+  function drawMound(x) {
+    if (covered < .02) return;
+    const radius = Math.min(145 * scale, width * .31);
+    const edge = [];
+    for (let i = 0; i <= 18; i++) {
+      const p = x - radius + i * radius / 9;
+      const top = moundTop(p, x) - (i % 3) * 1.9 * covered * scale;
+      edge.push([p,top]);
+    }
+    const bottom = surface(x) + 105 * scale;
+    const fill = ctx.createLinearGradient(0, moundTop(x,x), 0, bottom);
+    fill.addColorStop(0, '#fefef8');
+    fill.addColorStop(1, '#d5ded1');
+    polygon(ctx,[...edge,[x+radius,bottom+43*scale],[x-radius,bottom]],fill);
+    line(ctx,edge,'#b3bfb29c',2);
+    for (let i = 0; i < 17; i++) {
+      const dx = (noise(i + 704) - .5) * radius * 1.83;
+      const p = x + dx;
+      const y = moundTop(p,x) + (9 + noise(i + 137) * 33) * scale;
+      const size = (2 + noise(i + 229) * 11) * scale;
+      polygon(ctx,[[p-size,y],[p,y-size*.42],[p+size,y+size*.19],[p,y+size*.43]], i % 2 ? '#fbfdf5' : '#c1cdc08f');
+    }
+    if (searchPhase === 'Dig') {
+      const lip = x + 15*scale;
+      const top = moundTop(lip,x);
+      polygon(ctx, [[lip-1*scale,top],[lip+58*scale,top+17*scale],[lip+48*scale,top+41*scale],
+        [lip+8*scale,top+39*scale]],'#a9b7a8');
+      line(ctx,[[lip-1*scale,top],[lip+7*scale,top+31*scale],[lip+48*scale,top+39*scale]],'#d4decf',4*scale);
+    }
+  }
+
+  function drawExposedBody(x) {
+    if (burial === 'partial' || burial === 'shallow' || burial === 'glove') {
+      const y = moundTop(x,x);
+      const head = burial === 'partial' ? y - 21 * scale : y + 2 * scale;
+      if (burial === 'partial') {
+        line(ctx,[[x-6*scale,y+3*scale],[x+8*scale,y-13*scale]],'#b86945',7*scale);
+        line(ctx,[[x+8*scale,y-13*scale],[x+13*scale,y+4*scale]],'#334447',3.2*scale);
+      }
+      circle(ctx,x+12*scale,head,7.8*scale,'#324546');
+      circle(ctx,x+12*scale,head-1,6*scale,'#f5ad35');
+      if (burial === 'shallow' || burial === 'glove') {
+        line(ctx, [[x-7*scale,y+5*scale],[x-18*scale,y-10*scale],
+          [x-14*scale,y-(burial === 'glove' ? 26 : 12)*scale]], '#465a55', 3.5*scale);
+        circle(ctx,x-14*scale,y-(burial === 'glove' ? 26 : 12)*scale,3.1*scale,'#c66c4d');
+      }
+    }
+    if (burial === 'recovered') {
+      const y = surface(x);
+      line(ctx, [[x-34*scale,y+2],[x+31*scale,y+3]], '#ba5e3e', 3.8*scale);
+      line(ctx, [[x-23*scale,y-3*scale],[x-9*scale,y-10*scale],[x+18*scale,y-8*scale]], '#586c65', 5*scale);
+      circle(ctx,x+22*scale,y-9*scale,5.4*scale,'#d79a50');
+    }
+  }
+
+  function turnPose() {
+    if (!turnLength) return { bank: 0, shift: 0, pitch: 0, roll: 0 };
+    const progress = Math.min(1, (clock-turnStart)/turnLength);
+    const bank = Math.pow(Math.sin(Math.PI*progress), .85);
+    const cameraProgress = Math.max(0,(progress-.52)/.48);
+    const roll = Math.sin(Math.PI*cameraProgress) * .10;
+    return { bank, shift: bank*Math.min(68,width*.082), pitch: -.78*bank, roll };
+  }
+
+  function drawCarve(x, bank) {
+    if (bank < .08) return;
+    const arc = [];
+    for (let i = 0; i <= 13; i++) {
+      const part = i / 13;
+      const p = x - (1-part) * 116 * scale;
+      arc.push([p,surface(p)+bank*scale*(39*Math.sin(Math.PI*part*.85)-15*part)]);
+    }
+    line(ctx,arc,'#717d73a5',2.6*scale);
   }
 
   function spray(heroX) {
@@ -345,7 +444,7 @@ export function createLandscape(canvas, reducedMotion) {
     const trail = [];
     for (let offset = 0; offset < 200 * scale; offset += 7) {
       const x = heroX - offset;
-      trail.unshift([x,surface(x)+2.5+Math.sin((x+camera)*.035)*1.6]);
+      trail.unshift([x,surface(x)+2.5+Math.sin((x+distance)*.035)*1.6]);
     }
     line(ctx, trail, '#7e857967', 2);
     for (let i = 0; i < 35; i++) {
@@ -361,7 +460,7 @@ export function createLandscape(canvas, reducedMotion) {
   function speedStreaks() {
     if (reducedMotion || speed < 165) return;
     const cells = 177;
-    const scroll = camera * 1.18;
+    const scroll = distance * 1.18;
     const base = Math.floor(scroll / cells);
     for (let i = -1; i < width / cells + 2; i++) {
       for (let row = 0; row < 4; row++) {
@@ -379,82 +478,79 @@ export function createLandscape(canvas, reducedMotion) {
     if (!width || !height) return;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.save();
-    if (shake > .08) {
+    const turn = turnPose();
+    if (shake > .08 || turn.roll > .001) {
       const dx = Math.sin(clock*69) * shake;
       const dy = Math.sin(clock*94 + .8) * shake * .66;
       ctx.translate(width/2+dx,height/2+dy);
-      ctx.rotate(Math.sin(clock*57) * shake / 980);
+      ctx.rotate(turn.roll + Math.sin(clock*57) * shake / 980);
       ctx.translate(-width/2,-height/2);
     }
     sky();
     mountains();
-    valleyTrees();
     terrain();
     speedStreaks();
 
-    const heroX = anchorX() + position;
+    const heroX = anchorX() + turn.shift;
     const heroY = surface(heroX);
     const slope = Math.atan2(surface(heroX+12)-surface(heroX-12),24);
-    if (stage === 'junction') closure(signPosition - camera);
-    if (stage === 'release') fracture(heroX);
-    plume(heroX,snowFlow);
+    if (stage === 'junction') closure(signPosition - distance);
+    if (stage === 'release') fracture();
+    avalanche();
     spray(heroX);
+    drawCarve(heroX,turn.bank);
 
-    const buried = burial === 'critical';
-    const partlyBuried = burial === 'partial';
-    const y = heroY + (buried ? 86 : partlyBuried ? 31 : 0) * scale;
-    if (buried) {
-      ctx.fillStyle = '#afb6b15e';
-      ctx.beginPath();
-      ctx.ellipse(heroX+5,y-17*scale,66*scale,35*scale,.13,0,TAU);
-      ctx.fill();
+    if (burial === 'none' || burial === 'pending') {
+      const push = burial === 'pending' ? covered * 115 * scale : 0;
+      const lift = stage === 'flow' ? snowFlow * 28 * scale : 0;
+      drawSkier(ctx,heroX,heroY+push-lift,scale,slope+turn.pitch,tumble,
+        speed > 25 ? clock*10 : 0,airbag,turn.bank);
     }
-    drawSkier(ctx,heroX,y,scale,slope,tumble,clock*10,airbag && !buried && !partlyBuried,buried);
-    if (partlyBuried) {
-      const cover = [];
-      for (let x = heroX-43*scale; x < heroX+61*scale; x += 10) cover.push([x,surface(x)+noise(x)*3]);
-      polygon(ctx,[...cover,[heroX+61*scale,y+12*scale],[heroX-43*scale,y+12*scale]],'#f4f6ef');
-    }
+
+    drawMound(anchorX());
+    drawExposedBody(anchorX());
+
     if (stage === 'rescue' || stage === 'ending') {
       const working = searchPhase === 'Probe' || searchPhase === 'Dig';
+      const stride = stage === 'rescue' ? clock : 0;
       for (let i = 0; i < 2; i++) {
-        const x = heroX + (patroller - 39 - i*34) * scale;
-        drawPatrol(ctx,x,surface(x),scale,clock+i*.4,working);
+        const x = anchorX() + (patroller + i*37) * scale;
+        drawPatrol(ctx,x,Math.min(surface(x),moundTop(x,anchorX())),scale,stride+i*.35,working);
       }
     }
     ctx.restore();
   }
 
   function frame(time) {
-    const dt = Math.min(.045,last === undefined ? 0 : (time-last)/1000);
+    const dt = Math.min(.12,last === undefined ? 0 : (time-last)/1000);
     last = time;
     if (!reducedMotion) clock += dt;
-    const moving = ['idle','junction','ski','release','flow','escape'].includes(stage);
-    const speedScale = Math.max(230,Math.min(440,width*.51));
-    const targetSpeed = stage === 'flow' ? speedScale*1.63 : stage === 'release' ? speedScale*1.21
-      : stage === 'junction' ? 0 : moving ? speedScale : 0;
+    const moving = ['idle', 'ski', 'release', 'flow', 'escape'].includes(stage);
+    const onSlope = moving || stage === 'junction';
+    const pace = Math.max(230, Math.min(440, width * .51));
     const follow = reducedMotion ? 1 : 1 - Math.exp(-dt * 4.8);
     view += ((stage === 'idle' ? 0 : 1) - view) * follow;
-    settled += ((moving ? 0 : 1) - settled) * follow;
-    speed += (targetSpeed-speed) * (stage === 'junction' ? 1 - Math.exp(-dt * 2.5) : follow);
+    settled += ((onSlope ? 0 : 1) - settled) * follow;
+    speed = reducedMotion ? 0 : moving ? pace : speed * Math.exp(-dt * 6);
+    if (speed < .5) speed = 0;
+    distance += speed * dt;
     snowFlow += ((stage === 'release' ? .79 : stage === 'flow' ? 1 : 0) - snowFlow) * follow;
-    const carve = .105 * Math.sin(distance / Math.max(27,width*.12));
-    const spin = stage === 'flow' ? -.3 + Math.sin(clock*6.5)*.42 : moving ? carve : 0;
+    const unit = Math.min(width,height);
+    const approaching = -unit * (.22 + .44 * Math.exp(-Math.max(0,clock-releaseTime)*1.35));
+    const front = stage === 'flow' ? unit * .18 : stage === 'release' ? approaching : frontOffset;
+    frontOffset += (front-frontOffset) * follow;
+    const carve = .05 * Math.sin(distance / Math.max(27,width*.12));
+    const spin = stage === 'flow' ? -.45 + Math.sin(clock*6.5)*.68 : moving ? carve : 0;
     tumble += (spin-tumble) * follow;
     shake *= Math.exp(-dt * 3.1);
-    const patrolTarget = searchPhase === 'Approach' ? -12 : searchPhase === 'Search' ? 1+Math.sin(clock*2)*38 : 27;
-    patroller += (patrolTarget-patroller) * (reducedMotion ? 1 : follow*.35);
+    covered += ((burial === 'none' || burial === 'recovered' ? 0 : 1) - covered) * follow;
 
-    if (!reducedMotion) {
-      distance += speed*dt;
-      // The camera follows in world space. The skier surges ahead in the frame as
-      // the tracking offset changes, and nearby snow scrolls faster than distant ridges.
-      const extent = width * (width < 650 ? .125 : .163);
-      const offsetTarget = moving && stage !== 'junction'
-        ? extent*Math.sin(distance/Math.max(58,width*.245)-.62)
-        : 0;
-      position += (offsetTarget-position) * follow;
-      camera = distance-position;
+    if (stage === 'rescue' && searchPhase === 'Approach') {
+      const progress = reducedMotion ? 1 : Math.min(1,(clock-phaseStart)/phaseLength);
+      patroller = patrolOrigin + (21-patrolOrigin) * progress;
+    } else if (stage === 'rescue' || stage === 'ending') {
+      const patrolTarget = searchPhase === 'Search' ? 32+Math.sin(clock*2)*26 : 21;
+      patroller += (patrolTarget-patroller) * (reducedMotion ? 1 : follow*.6);
     }
     draw();
     window.requestAnimationFrame(frame);
@@ -463,17 +559,33 @@ export function createLandscape(canvas, reducedMotion) {
 
   return {
     setStage(value, details = {}) {
-      if (!reducedMotion && value === 'release' && stage !== 'release' && stage !== 'flow') {
+      if (value === 'release' && stage !== 'release' && stage !== 'flow') {
         releaseTime = clock;
-        shake = Math.min(28, Math.max(18, width*.034));
+        const uphill = Math.min(width*.39,height*.47);
+        releaseCrown = distance+anchorX()-uphill;
+        frontOffset = -uphill;
+        if (!reducedMotion) shake = Math.min(28, Math.max(18, width*.034));
       }
       if (!reducedMotion && value === 'flow' && stage !== 'flow') shake = Math.max(shake, 10);
       if (value === 'junction' && stage !== 'junction') signPosition = distance+anchorX()+140*scale;
-      if (value === 'rescue' && stage !== 'rescue') patroller = -120;
+      if (value === 'rescue') {
+        if (stage !== 'rescue') {
+          patrolOrigin = (width-anchorX()) / scale + 72;
+          patroller = patrolOrigin;
+        }
+        if (searchPhase !== details.searchPhase || stage !== 'rescue') phaseStart = clock;
+        if (details.phaseMs) phaseLength = details.phaseMs / 1000;
+      }
+      if (value === 'idle') turnLength = 0;
+      if (details.depth) burialDepth = details.depth;
       stage = value;
       burial = details.burial ?? 'none';
       searchPhase = details.searchPhase ?? '';
     },
-    setAirbag(value) { airbag = value; }
+    setAirbag(value) { airbag = value; },
+    turnTowardEdge(milliseconds) {
+      turnStart = clock;
+      turnLength = reducedMotion ? 0 : milliseconds / 1000;
+    }
   };
 }

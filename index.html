@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#eef3ee">
   <meta name="description" content="A side-view avalanche decision game. Ski the chute and see how terrain, burial and rescue shape the outcome.">
   <title>Avalanche Simulator</title>
-  <link rel="stylesheet" href="./styles.css?v=daylight">
-  <script type="module" src="./game.js?v=daylight"></script>
+  <link rel="stylesheet" href="./styles.css?v=heartbeat">
+  <script type="module" src="./game.js?v=chute-motion"></script>
 </head>
 <body>
   <main class="game" data-view="home">
@@ -36,9 +36,12 @@
     <section class="scene" id="scene" aria-labelledby="scene-title" hidden>
       <div class="scene-top">
         <p class="phase" id="phase"></p>
-        <div class="timer" id="timer" hidden>
-          <span id="timer-text"></span>
-          <div class="timer-track" aria-hidden="true"><span id="timer-fill"></span></div>
+        <div class="timer" id="timer" role="timer" hidden>
+          <span class="timer-reading">
+            <strong id="timer-text"></strong>
+            <span id="timer-caption"></span>
+          </span>
+          <span class="timer-track" aria-hidden="true"><span id="timer-fill"></span></span>
         </div>
       </div>
       <h2 id="scene-title" tabindex="-1"></h2>
