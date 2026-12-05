@@ -2,7 +2,7 @@ import {
   airbagAvailable, applyScene, automaticNext, burialWheel, createRun,
   getChoices, rescuePlan, survivalWheel, wheelOutcome
 } from './simulation.js';
-import { createLandscape } from './landscape.js';
+import { createLandscape } from './landscape.js?v=daylight';
 
 const byId = id => document.getElementById(id);
 const game = document.querySelector('.game');
