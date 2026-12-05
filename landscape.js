@@ -558,7 +558,9 @@ export function createLandscape(canvas, reducedMotion) {
   function baseArea() {
     if (!baseRide) return;
     const focus = anchorX();
-    const lodgeX = focus + baseRide.finish - distance - 106*scale;
+    const finishX = focus + baseRide.finish - distance;
+    const lodgeOffset = Math.min(109 * scale, Math.max(74 * scale, width - focus - 62 * scale));
+    const lodgeX = finishX + lodgeOffset;
     if (lodgeX > width + 134*scale) return;
     const y = surface(lodgeX);
     ctx.save();
@@ -579,7 +581,7 @@ export function createLandscape(canvas, reducedMotion) {
     ctx.fillText('BASE LODGE',0,-24);
     ctx.restore();
 
-    const signX = focus + baseRide.finish - distance + 39*scale;
+    const signX = finishX + 48 * scale;
     const signY = surface(signX);
     line(ctx, [[signX,signY],[signX,signY-36*scale]], '#4c6258', 3*scale);
     ctx.fillStyle = '#486450';
