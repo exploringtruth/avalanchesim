@@ -2,7 +2,7 @@ import {
   airbagAvailable, applyScene, automaticNext, burialWheel, createRun,
   endingScore, getChoices, rescuePlan, survivalWheel, wheelOutcome
 } from './simulation.js?v=beacon-choice';
-import { createLandscape } from './landscape.js?v=screen-heartbeat';
+import { createLandscape, junctionStopMs } from './landscape.js?v=junction-rescue';
 
 const byId = id => document.getElementById(id);
 const game = document.querySelector('.game');
@@ -50,7 +50,7 @@ const partiallyCovered = new Map([
   ['rock-wrap', 'partial'], ['snow-pinned', 'partial'],
   ['snow-shallow', 'shallow'], ['snow-shallow-signal', 'glove']
 ]);
-const edgeTurns = new Set(['opening-edge', 'downhill-turn', 'flow-upright', 'edge-commit', 'edge-finish']);
+const edgeTurns = new Set(['avoid-closed-trail', 'opening-edge', 'downhill-turn', 'flow-upright', 'edge-commit', 'edge-finish']);
 const actionSequences = {
   'avalanche-release': ['cross', 2800, 'Skiing past the closure rope', 'He skis past the closure rope.'],
   'opening-downhill': ['tuck', 5000, 'Skiing straight downhill', 'He drops into a tuck and points both skis down the fall line.'],
@@ -78,7 +78,8 @@ const digOuts = new Map([
   ['pinned-call-patrol', 'partial'], ['snow-pin-call', 'partial'], ['snow-shallow-patrol', 'glove']
 ]);
 const sledReturns = new Set(['knee-call-patrol', 'edge-sled', 'snow-air-rescue', 'snow-full-rescue']);
-const mobileReturns = new Set(['binding-call-patrol', 'edge-walk']);
+const mobileReturns = new Set(['binding-call-patrol', 'edge-walk', 'pinned-call-patrol']);
+const rockReturns = new Set(['pinned-call-patrol', 'binding-call-patrol', 'knee-call-patrol']);
 const phaseLabels = { trail: 'Trail junction', slide: 'Moving snow', burial: 'Burial' };
 
 let run;
@@ -158,10 +159,13 @@ function setStage(id, scene) {
 
 function animateTurn(next) {
   const duration = reduced ? 0 : edgeTurnMs;
+  const openTrail = next === 'avoid-closed-trail';
   cancelScene();
   phase.textContent = 'In motion';
-  heading.textContent = 'Carving toward the edge';
-  story.textContent = 'He pivots his skis toward the near edge and carves away from the fall line.';
+  heading.textContent = openTrail ? 'Turning onto the open trail' : 'Carving toward the edge';
+  story.textContent = openTrail ? 'He turns onto the groomed trail and follows it around the closure.'
+    : 'He pivots his skis toward the near edge and carves away from the fall line.';
+  if (openTrail) setLocation('Open trail');
   showDetail('');
   timer.hidden = true;
   choices.replaceChildren();
@@ -225,7 +229,7 @@ function finishRun(id, ending) {
   replay.type = 'button';
   replay.className = 'primary';
   replay.textContent = 'Play again';
-  replay.addEventListener('click', () => startRun(false));
+  replay.addEventListener('click', startRun);
   choices.append(replay);
 }
 
@@ -264,18 +268,36 @@ function travelToBase(id, scene) {
     });
   };
 
-  if (digOuts.has(id)) {
+  if (rockReturns.has(id)) {
+    const pinned = digOuts.has(id);
+    const careMs = reduced ? 450 : pinned ? 3200 : 1600;
+    phase.textContent = 'Ski patrol';
+    if (!pinned) {
+      heading.textContent = 'Patrol checks the skier at the rock';
+      story.textContent = 'The crew checks his legs and prepares to move him.';
+    }
+    setLandscapeStage('ending', {
+      burial: pinned ? 'partial' : 'none', searchPhase: pinned ? 'Dig' : '',
+      rockNearby: true, rockPulledUp: !pinned
+    });
+    if (pinned) landscape.performAction('dig-rock', careMs);
+    pending = setTimeout(() => {
+      const pickupMs = reduced ? 650 : 3500;
+      heading.textContent = mode === 'sled' ? 'Patrol helps him onto the rescue sled'
+        : 'Patrol helps him onto the snowmobile';
+      story.textContent = 'The crew supports him while he moves from the rock onto the rescue vehicle.';
+      heading.focus({ preventScroll: true });
+      landscape.performAction(mode === 'sled' ? 'load-sled' : 'board-patrol',pickupMs);
+      pending = setTimeout(start,pickupMs);
+    },careMs);
+  } else if (digOuts.has(id)) {
     phase.textContent = 'Ski patrol';
     setLandscapeStage('ending', { burial: digOuts.get(id), searchPhase: 'Dig' });
     pending = setTimeout(start, reduced ? 360 : 1500);
   } else if (scene.ending === 'patrol') {
-    const waitingAtRock = id === 'binding-call-patrol' || id === 'knee-call-patrol';
     phase.textContent = 'Ski patrol';
     [heading.textContent, story.textContent] = notes[mode];
-    setLandscapeStage('ending', {
-      burial: mode === 'sled' && !waitingAtRock ? 'recovered' : 'none',
-      rockNearby: waitingAtRock, rockPulledUp: waitingAtRock
-    });
+    setLandscapeStage('ending', { burial: mode === 'sled' ? 'recovered' : 'none' });
     pending = setTimeout(start, reduced ? 300 : 850);
   } else {
     start();
@@ -493,15 +515,18 @@ function runRescue(id) {
   nextPhase();
 }
 
-function startRun(transition) {
+function startRun() {
   clearTimeout(departure);
   cancelScene();
+  sceneId = null;
   run = createRun(carrying.checked, beacon.checked);
   landscape.setAirbag(false);
   game.dataset.view = 'run';
   exitButton.hidden = false;
   aboutButton.hidden = true;
   intro.inert = true;
+  panel.classList.remove('visible');
+  panel.hidden = true;
   setLandscapeStage('junction');
   const reveal = () => {
     intro.hidden = true;
@@ -511,7 +536,7 @@ function startRun(transition) {
     });
     enter('opening');
   };
-  departure = setTimeout(reveal, transition && !reduced ? 375 : 0);
+  departure = setTimeout(reveal, reduced ? 0 : junctionStopMs);
 }
 
 function returnToSlope() {
@@ -531,7 +556,7 @@ function returnToSlope() {
   startButton.focus();
 }
 
-startButton.addEventListener('click', () => startRun(true));
+startButton.addEventListener('click', startRun);
 exitButton.addEventListener('click', returnToSlope);
 aboutButton.addEventListener('click', () => about.showModal());
 document.addEventListener('keydown', event => {
