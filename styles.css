@@ -1,15 +1,16 @@
 :root {
-  color-scheme: dark;
+  color-scheme: light;
   font-family: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
-  color: #f3f8fa;
-  background: #101f28;
-  --ink: #eef7fa;
-  --muted: #b5cad1;
-  --panel: #12242d;
-  --accent: #f5d573;
-  --focus: #f9e5a4;
-  --frost: #85d1df;
-  --rust: #f29672;
+  color: #222c2f;
+  background: #eef3ee;
+  --ink: #233033;
+  --muted: #536260;
+  --panel: #fffefa;
+  --accent: #ab492a;
+  --focus: #92401f;
+  --button: #f4ae45;
+  --frost: #74a69a;
+  --rust: #d88362;
   font-synthesis: none;
 }
 * { box-sizing: border-box; }
@@ -41,8 +42,8 @@ a { color: inherit; text-underline-offset: 0.16em; }
 }
 .shade {
   z-index: -1;
-  background: linear-gradient(90deg, #101f29f0 0, #10222be0 17%, #10222b7a 39%, #10222b00 69%),
-    linear-gradient(0deg, #0d1a24ad 0%, transparent 21%, transparent 76%, #0c1922a1 100%);
+  background: linear-gradient(90deg, #fffefa6e 0%, #fffefa40 27%, #fffefa00 58%),
+    linear-gradient(0deg, #edf0e582 0%, transparent 20%, transparent 79%, #f7fbef42 100%);
   pointer-events: none;
   transition: opacity 650ms ease;
 }
@@ -56,7 +57,7 @@ a { color: inherit; text-underline-offset: 0.16em; }
   z-index: 2;
 }
 .logo { display: flex; align-items: center; gap: 10px; font-size: 0.9rem; font-weight: 750; letter-spacing: 0.035em; }
-.logo-secondary { color: #c2d9dd; font-weight: 575; }
+.logo-secondary { color: #465758; font-weight: 575; }
 .mountain-mark {
   width: 29px;
   height: 21px;
@@ -68,9 +69,9 @@ a { color: inherit; text-underline-offset: 0.16em; }
   border: 0;
   background: transparent;
   padding: 8px 0;
-  color: #deedf0;
+  color: #28383c;
   font-size: 0.88rem;
-  text-shadow: 0 1px 6px #0b1821;
+  text-shadow: 0 1px 6px #fffdf2;
 }
 .text-button:hover { color: var(--accent); }
 .intro {
@@ -98,12 +99,12 @@ h1 {
   letter-spacing: -0.065em;
   font-weight: 850;
   margin: 12px 0 20px -0.045em;
-  text-shadow: 0 10px 45px #07141c82;
+  text-shadow: 0 4px 26px #fffff19c;
 }
 .intro-copy {
   max-width: 35ch;
   font-size: clamp(1rem, 1.35vw, 1.19rem);
-  color: #c9dce0;
+  color: #35494b;
   line-height: 1.6;
   margin-bottom: 27px;
 }
@@ -113,14 +114,14 @@ h1 {
   justify-content: center;
   gap: 20px;
   min-height: 46px;
-  border: 1px solid #ffe7a0;
+  border: 1px solid #b76522;
   border-radius: 7px;
   padding: 11px 18px;
-  background: var(--accent);
-  color: #15232a;
+  background: var(--button);
+  color: #26291e;
   font-weight: 800;
 }
-.primary:hover { background: #f9e39d; }
+.primary:hover { background: #f9c168; }
 .start { padding: 15px 20px; min-height: 56px; }
 .play-glyph { width: 10px; height: 13px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
 .gear {
@@ -130,7 +131,7 @@ h1 {
   margin-top: 15px;
   width: max-content;
   max-width: 100%;
-  color: #c4dade;
+  color: #415655;
   font-size: 0.9rem;
   cursor: pointer;
 }
@@ -139,10 +140,10 @@ h1 {
   width: min(490px, calc(100% - 40px));
   margin: auto 0 clamp(47px, 7vh, 78px) clamp(20px, 4.5vw, 72px);
   padding: 20px 22px 21px;
-  border: 1px solid #96b7c04a;
+  border: 1px solid #5c6d6747;
   border-radius: 13px;
-  background: #10212bef;
-  box-shadow: 0 14px 44px #07131958;
+  background: #fffef7f2;
+  box-shadow: 0 14px 44px #25383229;
   opacity: 0;
   transform: translateY(10px);
   transition: opacity 400ms ease, transform 530ms cubic-bezier(.2,.7,.3,1);
@@ -153,8 +154,8 @@ h1 {
 .scene h2 { font-size: clamp(1.5rem, 3vw, 2rem); line-height: 1.12; margin-bottom: 9px; letter-spacing: -0.025em; }
 .scene h2:focus { outline: none; }
 .scene-story, .scene-detail { line-height: 1.49; font-size: 0.94rem; margin-bottom: 12px; white-space: pre-line; }
-.scene-story { color: #d7e7e9; }
-.scene-detail { color: #a9c3c8; }
+.scene-story { color: #314543; }
+.scene-detail { color: #4f605c; }
 .timer {
   display: flex;
   align-items: center;
@@ -165,7 +166,7 @@ h1 {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.timer-track { width: 52px; height: 3px; background: #f5d57332; border-radius: 99px; overflow: hidden; }
+.timer-track { width: 52px; height: 3px; background: #ab492a32; border-radius: 99px; overflow: hidden; }
 .timer-track span { display: block; width: 100%; height: 100%; background: var(--accent); transform-origin: left; }
 .choices { display: grid; gap: 7px; }
 .choices:empty { display: none; }
@@ -175,23 +176,23 @@ h1 {
   gap: 9px;
   min-height: 42px;
   padding: 8px 10px 8px 9px;
-  border: 1px solid #86a8b249;
+  border: 1px solid #88978c60;
   border-radius: 6px;
-  background: #203943;
+  background: #edf1e9;
   color: var(--ink);
   font-weight: 650;
   text-align: left;
 }
-.choice:enabled:hover { background: #2c4a55; border-color: #adc6ca; }
+.choice:enabled:hover { background: #e1eae0; border-color: #778879; }
 .choice:disabled { opacity: 0.65; }
 .choice-key {
   display: grid;
   place-items: center;
   flex: 0 0 22px;
   min-height: 21px;
-  border: 1px solid #a4c0c34a;
+  border: 1px solid #83938b55;
   border-radius: 4px;
-  color: #d3e5e7;
+  color: #475d57;
   font-size: 0.72rem;
   font-variant-numeric: tabular-nums;
 }
@@ -210,24 +211,24 @@ h1 {
   height: 112px;
   border-radius: 50%;
   background: conic-gradient(var(--frost) 0 var(--split, 50%), var(--rust) var(--split, 50%) 100%);
-  box-shadow: 0 0 0 1px #e0f4f45c;
+  box-shadow: 0 0 0 1px #35433f44;
 }
-.wheel::after { content: ""; position: absolute; inset: 42%; border-radius: 50%; background: #172e37; }
-.pointer { position: absolute; left: calc(50% - 8px); top: 0; width: 16px; height: 16px; background: #fff2c2; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.wheel::after { content: ""; position: absolute; inset: 42%; border-radius: 50%; background: #fffef7; }
+.pointer { position: absolute; left: calc(50% - 8px); top: 0; width: 16px; height: 16px; background: #4b3c2a; clip-path: polygon(0 0, 100% 0, 50% 100%); }
 .odds-info h3 { font-size: 0.96rem; margin-bottom: 4px; }
 .odds-info ul { list-style: none; padding: 0; margin: 0 0 5px; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
 .odds-info li { display: flex; gap: 6px; align-items: baseline; line-height: 1.45; }
 .odds-info li::before { content: ""; flex: 0 0 0.6em; height: 0.6em; background: var(--frost); border-radius: 50%; }
 .odds-info li + li::before { background: var(--rust); }
-.source-note { margin: 0; font-size: 0.77rem; color: #b6cfd4; line-height: 1.43; }
+.source-note { margin: 0; font-size: 0.77rem; color: #4c605a; line-height: 1.43; }
 .announcement { font-weight: 700; font-size: 0.91rem; margin: 9px 0 0; }
 .announcement:empty { display: none; }
 .location {
   position: absolute;
   right: clamp(20px, 4.5vw, 72px);
   bottom: max(25px, env(safe-area-inset-bottom));
-  color: #d4e8eb;
-  text-shadow: 0 2px 8px #091720;
+  color: #283d3d;
+  text-shadow: 0 2px 8px #fffff6;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -237,20 +238,20 @@ h1 {
 dialog {
   width: min(420px, calc(100% - 34px));
   padding: 24px;
-  border: 1px solid #6f8b94;
+  border: 1px solid #9aac9c;
   border-radius: 13px;
   background: var(--panel);
   color: var(--ink);
-  box-shadow: 0 15px 72px #071619a1;
+  box-shadow: 0 15px 72px #2436295c;
 }
-dialog::backdrop { background: #06141ab0; }
+dialog::backdrop { background: #273b3c73; }
 dialog h2 { margin-bottom: 12px; }
 dialog p { line-height: 1.5; color: var(--muted); }
 dialog .primary { margin-top: 3px; }
 @media (max-width: 650px) {
   .shade {
-    background: linear-gradient(90deg, #10222bc7 0%, #10222b2b 85%),
-      linear-gradient(0deg, #0b1924e0, transparent 27%, transparent 74%, #0d1c28d1);
+    background: linear-gradient(90deg, #fffefab3 0%, #fffefa00 91%),
+      linear-gradient(0deg, #edf0e54c, transparent 26%, transparent 76%, #f9fbf260);
   }
   .intro { top: clamp(126px, 24vh, 198px); padding-top: 0; padding-bottom: 0; transform: none; }
   .game[data-view="run"] .intro { transform: translateY(-18px); }
@@ -263,6 +264,7 @@ dialog .primary { margin-top: 3px; }
   .scene-story, .scene-detail { font-size: 0.88rem; margin-bottom: 9px; }
   .game[data-view="run"] .location { display: none; }
   .game[data-view="run"] { padding-top: 0; }
+  .intro-copy { text-shadow: 0 1px 7px #fffff6; }
 }
 @media (max-width: 370px) {
   .logo-secondary { display: none; }
