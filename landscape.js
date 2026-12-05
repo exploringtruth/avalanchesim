@@ -293,13 +293,16 @@ function drawPatrol(ctx, x, y, scale, time, task) {
   ctx.scale(scale, scale);
   const working = task === 'Probe' || task === 'Dig';
   const stride = Math.sin(time * 6) * (working ? 1.2 : 8);
+  const looking = task === 'Look';
+  const head = looking ? [15,-43] : [5,-54];
+  const shoulder = looking ? [8,-39] : [5,-46];
   const hands = working ? [14, -19 + stride * 5] : [13, -24 + stride / 2];
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  line(ctx, [[-8 - stride,0],[-2,-14],[0,-29],[5,-46]], '#e9eeeb', 7);
+  line(ctx, [[-8 - stride,0],[-2,-14],[0,-29],shoulder], '#e9eeeb', 7);
   line(ctx, [[9 + stride,0],[2,-14],[0,-30]], '#414d4d', 3.5);
-  line(ctx, [[-8 - stride,0],[-2,-14],[0,-29],[5,-46]], '#414d4d', 3.8);
-  line(ctx, [[-1,-31],[5,-46]], '#ab5336', 11);
+  line(ctx, [[-8 - stride,0],[-2,-14],[0,-29],shoulder], '#414d4d', 3.8);
+  line(ctx, [[-1,-31],shoulder], '#ab5336', 11);
   line(ctx, [[5,-39],[9,-28],hands], '#a34e36', 4);
   if (task === 'Search') {
     polygon(ctx, [[hands[0]-2,-24],[hands[0]+6,-26],[hands[0]+8,-20],[hands[0],-18]], '#364441');
@@ -314,8 +317,8 @@ function drawPatrol(ctx, x, y, scale, time, task) {
   } else {
     line(ctx, [hands,[19,-3]], '#434f4d', 1.8);
   }
-  circle(ctx, 5, -54, 6.5, '#2e4141');
-  circle(ctx, 5, -55, 4.8, '#e8eae2');
+  circle(ctx, ...head, 6.5, '#2e4141');
+  circle(ctx, head[0], head[1]-1, 4.8, '#e8eae2');
   ctx.restore();
 }
 
@@ -365,6 +368,7 @@ export function createLandscape(canvas, reducedMotion) {
   let patrolOrigin = 22;
   let patrolStop = 60;
   let wideSearch = false;
+  let searchMethod = 'signal';
   let phaseStart = 0;
   let phaseLength = 3.3;
   let burialDepth = 80;
@@ -1001,12 +1005,18 @@ export function createLandscape(canvas, reducedMotion) {
       const mobileSlope = Math.atan2(surface(mobileX+12)-surface(mobileX-12),24);
       drawSnowmobile(ctx,mobileX,Math.min(surface(mobileX),moundTop(mobileX,burialCenter)),scale*.8,mobileSlope,-1);
       if (!arriving) {
+        const lineSearch = burial === 'critical' && searchMethod === 'line';
         const working = searchPhase === 'Probe' || searchPhase === 'Dig';
         const stride = stage === 'rescue' || working ? clock : 0;
-        for (let i = 0; i < 2; i++) {
-          const x = anchorX() + (patroller-7 + i*25) * scale;
-          const task = i === 0 || searchPhase === 'Dig' ? searchPhase : '';
-          drawPatrol(ctx,x,Math.min(surface(x),moundTop(x,burialCenter)),scale,stride+i*.35,task);
+        const crew = lineSearch ? 4 : 2;
+        const first = lineSearch ? -22 : -7;
+        const spacing = lineSearch ? 17 : 25;
+        const task = searchPhase === 'Search' && searchMethod !== 'signal' ? 'Look' : searchPhase;
+        for (let i = 0; i < crew; i++) {
+          const x = anchorX() + (patroller+first+i*spacing)*scale;
+          const activeTask = i === 0 || lineSearch || searchPhase === 'Dig' ? task : '';
+          const step = lineSearch && searchPhase === 'Probe' ? stride : stride+i*.35;
+          drawPatrol(ctx,x,Math.min(surface(x),moundTop(x,burialCenter)),scale,step,activeTask);
         }
       }
     }
@@ -1074,6 +1084,7 @@ export function createLandscape(canvas, reducedMotion) {
     moundHeight += (moundTarget-moundHeight)*follow;
 
     const phaseProgress = reducedMotion ? 1 : Math.min(1,(presentationTime-phaseStart)/phaseLength);
+    const probeStart = searchMethod === 'line' ? Math.min(90,patrolStop*.72) : 16;
     if (stage === 'rescue' && searchPhase === 'Approach') {
       patroller = patrolOrigin + (patrolStop-patrolOrigin) * phaseProgress;
     } else if (stage === 'rescue' && searchPhase === 'Search') {
@@ -1081,7 +1092,11 @@ export function createLandscape(canvas, reducedMotion) {
       const step = phaseProgress * (path.length-1);
       const index = Math.min(path.length-2, Math.floor(step));
       const position = path[index] + (path[index+1]-path[index])*smoothStep(step-index);
-      patroller = 16 + (patrolStop-16)*position;
+      patroller = probeStart + (patrolStop-probeStart)*position;
+    } else if (stage === 'rescue' && searchPhase === 'Probe' && searchMethod === 'line') {
+      const step = phaseProgress*6;
+      const advance = (Math.floor(step)+smoothStep((step%1)/.55))/6;
+      patroller = probeStart + (16-probeStart)*advance;
     } else if (stage === 'rescue' || stage === 'ending') {
       const offset = searchPhase === 'Probe' && !reducedMotion ? Math.sin(phaseProgress*Math.PI*4)*7*(1-phaseProgress) : 0;
       patroller += (16+offset-patroller) * (reducedMotion ? 1 : follow*.6);
@@ -1118,6 +1133,7 @@ export function createLandscape(canvas, reducedMotion) {
         if (searchPhase !== details.searchPhase || stage !== 'rescue') phaseStart = presentationTime;
         if (details.phaseMs) phaseLength = details.phaseMs / 1000;
         wideSearch = Boolean(details.wideSearch);
+        searchMethod = details.searchMethod ?? 'signal';
       }
       if (value === 'idle' || value === 'junction') {
         turnLength = 0;

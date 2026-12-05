@@ -29,15 +29,27 @@ const survivalGroups = {
   prolonged: { pocket: [29, 43], noPocket: [3, 66] }
 };
 
+// Simulated minutes. Surface clues and the last-seen point narrow the search area.
+const searchRanges = {
+  signal: { clue: [1,5], witnessed: [2,10], wide: [6,22] },
+  spot: { clue: [2,8] },
+  line: { witnessed: [5,14], wide: [10,25] }
+};
+const probeRanges = {
+  signal: { clue: [1,3], witnessed: [1,3], wide: [1,3] },
+  spot: { clue: [4,12] },
+  line: { witnessed: [14,38], wide: [27,65] }
+};
+
 const branches = new Map();
 for (const [id, scene] of Object.entries(scenes)) {
   if (!branches.has(scene.parent)) branches.set(scene.parent, []);
   branches.get(scene.parent).push({ id, ...scene });
 }
 
-export function createRun(carryAirbag) {
+export function createRun(carryAirbag, wearBeacon = true) {
   return {
-    carryAirbag, inflated: false, flank: false, lastSeen: true, hurtKnee: false,
+    carryAirbag, wearBeacon, inflated: false, flank: false, lastSeen: true, hurtKnee: false,
     pocket: false, nearSurface: false, raisedHand: false
   };
 }
@@ -93,26 +105,37 @@ export function burialWheel(run) {
 export function rescuePlan(run, random = Math.random) {
   const between = (min, max) => min + Math.floor(random() * (max - min + 1));
   const clue = run.raisedHand;
+  const searchMethod = run.wearBeacon !== false ? 'signal' : clue ? 'spot' : 'line';
+  const area = clue ? 'clue' : run.lastSeen ? 'witnessed' : 'wide';
   // Scenario ranges are game inputs, separate from the observed survival rates.
   const depthRange = run.inflated ? (run.flank ? [25,75] : [35,115])
     : (run.flank ? [45,100] : [55,155]);
   const depth = between(...depthRange);
   const arrival = between(3, 8);
-  const scan = clue ? between(1, 5) : run.lastSeen ? between(2, 10) : between(6, 22);
-  const probe = between(1, 3);
+  const scan = between(...searchRanges[searchMethod][area]);
+  const probe = between(...probeRanges[searchMethod][area]);
   const dig = Math.max(2, Math.round(depth / 28) + between(0, 3));
   const searchStory = clue
     ? 'A glove near the surface gives patrol a place to start.'
     : run.lastSeen
       ? 'The lift attendant relays the last-seen point, narrowing the search.'
       : 'The bend hid the skier. Patrol sweeps a wider area for surface clues.';
+  const searching = searchMethod === 'signal';
+  const probing = {
+    signal: ['Patrol probes the snow', 'Patrol confirms the beacon location with a probe before digging.'],
+    spot: ['Patrol probes around the surface clue', 'Patrol probes around the glove to locate the skier.'],
+    line: ['Patrol forms a probe line', 'The team probes in a line and advances through the debris until they locate the skier.']
+  }[searchMethod];
   const phases = [
-    { name: 'Approach', minutes: arrival, story: 'Patrol checks the slope and picks a safe approach.' },
-    { name: 'Search', minutes: scan, story: searchStory + ' Patrol follows the signal from his transmitting beacon.' },
-    { name: 'Probe', minutes: probe, story: 'Patrol confirms the location with a probe before digging.' },
-    { name: 'Dig', minutes: dig, story: 'Patrol digs through about ' + depth + ' cm of debris to reach the skier.' }
+    { name: 'Approach', heading: 'Ski patrol approaches', minutes: arrival,
+      story: 'Patrol checks the slope and picks a safe approach.' },
+    { name: 'Search', heading: searching ? 'Patrol searches for his beacon signal' : 'Patrol looks for surface clues', minutes: scan,
+      story: searchStory + (searching ? ' Patrol follows his beacon signal.' : ' He started the run without a beacon.') },
+    { name: 'Probe', heading: probing[0], minutes: probe, story: probing[1] },
+    { name: 'Dig', heading: 'Patrol digs toward the skier', minutes: dig,
+      story: 'Patrol digs through about ' + depth + ' cm of debris to reach the skier.' }
   ];
-  return { phases, total: arrival + scan + probe + dig, depth };
+  return { phases, total: arrival + scan + probe + dig, depth, searchMethod };
 }
 
 export function survivalWheel(id, plan) {

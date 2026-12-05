@@ -1,8 +1,8 @@
 import {
   airbagAvailable, applyScene, automaticNext, burialWheel, createRun,
   endingScore, getChoices, rescuePlan, survivalWheel, wheelOutcome
-} from './simulation.js?v=airbag-settle';
-import { createLandscape } from './landscape.js?v=airbag-settle';
+} from './simulation.js?v=beacon-choice';
+import { createLandscape } from './landscape.js?v=beacon-choice';
 
 const byId = id => document.getElementById(id);
 const game = document.querySelector('.game');
@@ -31,6 +31,7 @@ const sourceNote = byId('source-note');
 const announcement = byId('announcement');
 const locationLabel = byId('location');
 const carrying = byId('airbag');
+const beacon = byId('beacon');
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const landscape = createLandscape(byId('mountain'), reduced);
 const percentages = new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 1 });
@@ -78,12 +79,6 @@ const digOuts = new Map([
 const sledReturns = new Set(['knee-call-patrol', 'edge-sled', 'snow-air-rescue', 'snow-full-rescue']);
 const mobileReturns = new Set(['binding-call-patrol', 'edge-walk']);
 const phaseLabels = { trail: 'Trail junction', slide: 'Moving snow', burial: 'Burial' };
-const rescueHeadings = {
-  Approach: 'Ski patrol approaches',
-  Search: 'Patrol searches for his beacon signal',
-  Probe: 'Patrol probes the snow',
-  Dig: 'Patrol digs toward the skier'
-};
 
 let run;
 let sceneId;
@@ -464,13 +459,14 @@ function runRescue(id) {
       return;
     }
     phase.textContent = burialHeading;
-    heading.textContent = rescueHeadings[part.name];
+    heading.textContent = part.heading;
     showDetail(part.story);
     const minimum = part.name === 'Approach' ? patrolApproachMs : 1450;
     const duration = reduced ? 850 : Math.max(minimum, part.minutes * 165);
     landscape.setStage('rescue', {
       burial: 'critical', searchPhase: part.name, depth: plan.depth, phaseMs: duration,
-      airPocket: id === 'snow-air', wideSearch: !run.lastSeen && !run.raisedHand
+      airPocket: id === 'snow-air', wideSearch: !run.lastSeen && !run.raisedHand,
+      searchMethod: plan.searchMethod
     });
     const start = performance.now();
     const animate = time => {
@@ -494,7 +490,7 @@ function runRescue(id) {
 function startRun(transition) {
   clearTimeout(departure);
   cancelScene();
-  run = createRun(carrying.checked);
+  run = createRun(carrying.checked, beacon.checked);
   landscape.setAirbag(false);
   game.dataset.view = 'run';
   exitButton.hidden = false;

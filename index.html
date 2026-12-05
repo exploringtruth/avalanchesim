@@ -7,7 +7,7 @@
   <meta name="description" content="A side-view avalanche decision game. Ski the chute and see how terrain, burial and rescue shape the outcome.">
   <title>Avalanche Simulator</title>
   <link rel="stylesheet" href="./styles.css?v=scene-headings">
-  <script type="module" src="./game.js?v=airbag-settle"></script>
+  <script type="module" src="./game.js?v=beacon-choice"></script>
 </head>
 <body>
   <main class="game" data-view="home">
@@ -32,6 +32,7 @@
       <p class="intro-copy">A closed chute. A slide above you. How you move, how the snow settles, and what patrol can see all shape the run.</p>
       <button class="primary start" id="start-button" type="button">Play simulation<span class="play-glyph" aria-hidden="true"></span></button>
       <label class="gear"><input id="airbag" type="checkbox"> Carry an avalanche airbag</label>
+      <label class="gear"><input id="beacon" type="checkbox" checked> Wear an avalanche beacon</label>
     </section>
 
     <section class="scene" id="scene" aria-labelledby="scene-title" hidden>
@@ -74,7 +75,7 @@
     <form method="dialog">
       <h2 id="about-title">How to play</h2>
       <p>Pick an action before the countdown reaches zero. The scene slows while you choose. When snow or chance controls the outcome, the wheel spins on its own.</p>
-      <p>The skier wears a transmitting avalanche beacon. If he is buried, patrol searches for its signal and confirms his location with a probe. The rescue clock advances in simulated minutes.</p>
+      <p>With the beacon equipped, patrol searches for its signal and confirms a burial with a probe. Without a beacon, patrol searches for surface clues and spends more time probing. The rescue clock advances in simulated minutes.</p>
       <p>The wheel uses observed burial groups. Search and digging times are modeled for this scenario.</p>
       <p>Each ending gives a score out of 100. Staying on the open trail earns the highest score.</p>
       <p>Follow posted trail closures. This simulation uses a fictional ski area.</p>
