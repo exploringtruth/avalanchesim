@@ -1,4 +1,4 @@
-import { scenes } from './scenes.js';
+import { scenes } from './scenes.js?v=choice-scenes';
 
 const slideEntries = {
   'opening-timeout': { lastSeen: true },

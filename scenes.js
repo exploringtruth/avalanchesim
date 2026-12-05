@@ -77,7 +77,7 @@ export const scenes = {
     "parent": "edge-rock",
     "choice": "Brace against the rock",
     "title": "Partly buried after the slide stops",
-    "story": "He braces on the shoulder, just past the main flow. A spill of debris pins both skis. His head, chest and hands stay clear, and he can reach his phone to call patrol.",
+    "story": "Packed debris pins his legs and skis on the shoulder. His head, chest and one arm stay clear, so he can reach the phone in his chest pocket.",
     "phase": "trail"
   },
   "rock-timeout": {
@@ -298,7 +298,7 @@ export const scenes = {
     "parent": "snow-start",
     "choice": "Head and chest remain above snow",
     "title": "Face clear, legs pinned",
-    "story": "The settled snow holds his legs. His upper body is above the surface. In this route one hand can reach the phone in his jacket. The call is untimed.",
+    "story": "Packed avalanche debris locks his legs in place. His head, chest and one arm stayed above the surface. He can reach the phone in his chest pocket.",
     "phase": "burial"
   },
   "snow-pin-call": {
