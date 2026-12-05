@@ -52,6 +52,33 @@ a { color: inherit; text-underline-offset: 0.16em; }
   transition: opacity 650ms ease;
 }
 .game[data-view="run"] .shade { opacity: 0.64; }
+.danger-vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, #9b182310 12%, #a5162422 56%, #990f276b 100%);
+  box-shadow: inset 0 0 clamp(54px, 13vmin, 140px) #880e2378;
+  transition: opacity 260ms ease-out;
+}
+.game[data-danger] .danger-vignette {
+  --beat-peak: .75;
+  --beat-echo: .52;
+  opacity: .22;
+  animation: avalanche-heartbeat 1.22s ease-in-out infinite;
+}
+.game[data-danger="urgent"] .danger-vignette {
+  --beat-peak: .91;
+  --beat-echo: .64;
+  animation-duration: .94s;
+}
+@keyframes avalanche-heartbeat {
+  0%, 70%, 100% { opacity: .16; }
+  13% { opacity: var(--beat-peak); }
+  29% { opacity: .28; }
+  44% { opacity: var(--beat-echo); }
+}
 .scene-anchor {
   position: absolute;
   top: 0;
@@ -149,6 +176,7 @@ h1 {
 }
 .gear input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 .scene {
+  z-index: 1;
   width: min(var(--panel-width), calc(100% - var(--panel-left) * 2));
   margin: auto 0 var(--panel-bottom) var(--panel-left);
   padding: clamp(22px, 2.05vw, 36px);
@@ -327,4 +355,5 @@ dialog .primary { margin-top: 3px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+  .game[data-danger] .danger-vignette { animation: none; }
 }

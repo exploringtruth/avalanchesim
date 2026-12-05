@@ -147,13 +147,13 @@ function drawCaughtSkier(ctx, x, y, scale, {angle, airbag, flail = 0, reach = 0,
   ctx.restore();
 }
 
-function drawRockSkier(ctx, x, y, scale, slope, rockX, rockY, { seconds, sway, pullUp, airbag, skiReleased, call }) {
+function drawRockSkier(ctx, x, y, scale, slope, rockX, rockY, { seconds, sway, pullUp, airbag, freed, injured, call }) {
   const cos = Math.cos(slope);
   const sin = Math.sin(slope);
   const reach = smoothStep(seconds / .48);
   const hang = smoothStep((seconds - .35) / .76);
-  const shoulder = [-9 + sway, 22 - 25 * pullUp];
-  const hip = [shoulder[0] + 22 + sway * .35, shoulder[1] + 21 - 4 * pullUp];
+  const shoulder = [-9+sway-17*injured,22-25*pullUp+24*injured];
+  const hip = [shoulder[0]+22+sway*.35+10*injured,shoulder[1]+21-4*pullUp+3*injured];
   const nearHand = [-12,-39];
   const farHand = [4,-43];
   const gripY = rockY + nearHand[1] * scale;
@@ -165,11 +165,13 @@ function drawRockSkier(ctx, x, y, scale, slope, rockX, rockY, { seconds, sway, p
   const chest = joint([8,-48],shoulder);
   const waist = joint([-15,-30],hip);
   const head = joint([16,-57],[shoulder[0]-7,shoulder[1]-12]);
-  const nearKnee = joint([8,-15],[hip[0]+12,hip[1]+20+sway*.3]);
+  const nearKnee = joint([8,-15],[hip[0]+12,hip[1]+20+sway*.3-10*injured]);
   const farKnee = joint([-4,-13],[hip[0]+24,hip[1]+3]);
-  const nearBoot = joint([-13,-1],[hip[0]+35+sway*.5,hip[1]+26]);
+  const nearBoot = joint([-13,-1],[hip[0]+35+sway*.5-17*freed,hip[1]+26+10*injured]);
   const farBoot = joint([-22,1],[hip[0]+29-sway*.45,hip[1]+14]);
-  const frontGlove = joint([32,-36],[nearHand[0]-5*call,(shoulder[1]-12)*call],reach);
+  const restingHand = [nearHand[0]+injured*(nearKnee[0]-nearHand[0]-2),nearKnee[1]*injured];
+  const frontGlove = joint([32,-36],[restingHand[0]+(head[0]-restingHand[0]-3)*call,
+    restingHand[1]+(head[1]-restingHand[1]+3)*call],reach);
   const backGlove = joint([27,-27],[farHand[0],farHand[1]-nearHand[1]],reach);
 
   ctx.save();
@@ -177,9 +179,9 @@ function drawRockSkier(ctx, x, y, scale, slope, rockX, rockY, { seconds, sway, p
   ctx.scale(scale,scale);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
+  const freedSki = freed > .42;
   for (const [boot,angle,color] of [[farBoot,slope-hang*.25+sway*.012,'#8c674e'],
-    [nearBoot,slope+hang*.4-sway*.016,'#dc793d']]) {
-    if (boot === nearBoot && skiReleased) continue;
+    [freedSki ? [34,44] : nearBoot,freedSki ? slope+.24 : slope+hang*.4-sway*.016,freedSki ? '#a97e61' : '#dc793d']]) {
     ctx.save();
     ctx.translate(...boot);
     ctx.rotate(angle);
@@ -773,8 +775,11 @@ export function createLandscape(canvas, reducedMotion) {
       : (Math.sin(recoil*9)*18*Math.exp(-recoil*1.55)+Math.sin(clock*4.5)*3)*(1-brace);
     const raised = rock.pulledUp ? 1 : motion?.kind === 'pull' ? smoothStep(actionProgress()) : 0;
     const call = motion?.kind === 'call' ? smoothStep(actionProgress()*3) : Number(rock.called);
+    const action = smoothStep(actionProgress());
+    const freed = rock.aftermath ? 1 : motion?.kind === 'free-boot' || motion?.kind === 'twist-knee' ? action : 0;
+    const injured = rock.aftermath === 'injured' ? 1 : motion?.kind === 'twist-knee' ? action : 0;
     drawRockSkier(ctx,x,y,scale,slope,rockX,surface(rockX),{
-      seconds, sway, pullUp: raised, airbag, skiReleased: motion?.kind === 'shed', call
+      seconds, sway, pullUp: raised, airbag, freed, injured, call
     });
   }
 
@@ -1052,10 +1057,11 @@ export function createLandscape(canvas, reducedMotion) {
     const playback = slowMotion ? .23 : 1;
     if (!reducedMotion) clock += dt * playback;
     const onSlope = ['idle', 'ski', 'release', 'flow', 'junction'].includes(stage);
-    const moving = onSlope && stage !== 'junction' && rock?.grabbedAt == null;
+    const grippingRock = rock?.grabbedAt != null;
+    const moving = onSlope && stage !== 'junction' && !grippingRock;
     const follow = reducedMotion ? 1 : 1 - Math.exp(-dt * 4.8);
     view += ((stage === 'idle' ? 0 : 1) - view) * follow;
-    settled += (((onSlope || buriedAtRock()) ? 0 : 1) - settled) * follow;
+    settled += (((onSlope || grippingRock) ? 0 : 1) - settled) * follow;
     let arrived = null;
     if (stage === 'base-descent') {
       arrived = updateBaseRide(dt);
@@ -1143,6 +1149,7 @@ export function createLandscape(canvas, reducedMotion) {
       if (rock) {
         rock.stop = Boolean(details.rockNearby) || (rock.braceAt !== null && nextBurial === 'partial');
         rock.pulledUp = Boolean(details.rockPulledUp);
+        if (details.rockAftermath) rock.aftermath = details.rockAftermath;
         if (!rock.stop) rock.grabbedAt = null;
       }
       if (nextBurial === 'pending' && burial !== 'pending') {
@@ -1179,7 +1186,7 @@ export function createLandscape(canvas, reducedMotion) {
         burial = 'partial';
         burialRevealAt = presentationTime;
       }
-      if (kind === 'call' && buriedAtRock()) rock.called = true;
+      if (kind === 'call' && rock?.grabbedAt != null) rock.called = true;
     },
     turnTowardEdge(milliseconds, approachRock) {
       turnStart = presentationTime;
@@ -1188,7 +1195,7 @@ export function createLandscape(canvas, reducedMotion) {
         const approach = reducedMotion ? 0 : Math.max(width-anchorX()+75*scale,skiPace(width)*2.28);
         rock = {
           position: distance+approach+rockClearance*scale, stop: true,
-          grabbedAt: null, braceAt: null, pulledUp: false, called: false
+          grabbedAt: null, braceAt: null, pulledUp: false, called: false, aftermath: null
         };
       } else if (rock) {
         rock.stop = false;
@@ -1209,6 +1216,11 @@ export function createLandscape(canvas, reducedMotion) {
       motion = null;
       lockedTuck = false;
       burial = 'none';
+      if (rock) {
+        rock.stop = false;
+        rock.grabbedAt = null;
+        rock.braceAt = null;
+      }
       searchPhase = '';
       turnLength = 0;
       slowMotion = false;

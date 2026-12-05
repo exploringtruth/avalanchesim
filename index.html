@@ -6,13 +6,14 @@
   <meta name="theme-color" content="#eef3ee">
   <meta name="description" content="A side-view avalanche decision game. Ski the chute and see how terrain, burial and rescue shape the outcome.">
   <title>Avalanche Simulator</title>
-  <link rel="stylesheet" href="./styles.css?v=scene-headings">
-  <script type="module" src="./game.js?v=beacon-choice"></script>
+  <link rel="stylesheet" href="./styles.css?v=screen-heartbeat">
+  <script type="module" src="./game.js?v=screen-heartbeat"></script>
 </head>
 <body>
   <main class="game" data-view="home">
     <canvas id="mountain" aria-hidden="true"></canvas>
     <div class="shade" aria-hidden="true"></div>
+    <div class="danger-vignette" aria-hidden="true"></div>
     <span class="scene-anchor" aria-hidden="true"></span>
 
     <header class="topbar">
@@ -32,7 +33,7 @@
       <p class="intro-copy">A closed chute. A slide above you. How you move, how the snow settles, and what patrol can see all shape the run.</p>
       <button class="primary start" id="start-button" type="button">Play simulation<span class="play-glyph" aria-hidden="true"></span></button>
       <label class="gear"><input id="airbag" type="checkbox"> Carry an avalanche airbag</label>
-      <label class="gear"><input id="beacon" type="checkbox" checked> Wear an avalanche beacon</label>
+      <label class="gear"><input id="beacon" type="checkbox"> Wear an avalanche beacon</label>
     </section>
 
     <section class="scene" id="scene" aria-labelledby="scene-title" hidden>

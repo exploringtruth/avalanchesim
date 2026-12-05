@@ -2,7 +2,7 @@ import {
   airbagAvailable, applyScene, automaticNext, burialWheel, createRun,
   endingScore, getChoices, rescuePlan, survivalWheel, wheelOutcome
 } from './simulation.js?v=beacon-choice';
-import { createLandscape } from './landscape.js?v=beacon-choice';
+import { createLandscape } from './landscape.js?v=screen-heartbeat';
 
 const byId = id => document.getElementById(id);
 const game = document.querySelector('.game');
@@ -40,8 +40,9 @@ const releaseScenes = new Set([
   'avalanche-release', 'opening-edge', 'opening-downhill', 'edge-rock', 'rock-pull-up'
 ]);
 const rockScenes = new Set(['opening-edge', 'edge-rock', 'rock-pull-up']);
+const rockAftermaths = new Map([['wedged-binding', 'released'], ['wedged-pull', 'injured']]);
 const shoulders = new Set([
-  'edge-finish', 'edge-call', 'edge-walk', 'edge-sled', 'wedged-binding', 'wedged-pull',
+  'edge-finish', 'edge-call', 'edge-walk', 'edge-sled',
   'knee-call-patrol', 'binding-call-patrol', 'pinned-call-patrol'
 ]);
 const critical = new Set(['snow-air', 'snow-full']);
@@ -57,8 +58,8 @@ const actionSequences = {
   'edge-rock': ['grab', 3300, 'Reaching for the rock', 'He stretches out as the snow pulls on his skis.'],
   'rock-pull-up': ['pull', 3300, 'Pulling onto the shoulder', 'He pulls his chest onto the shoulder while a ski catches below.'],
   'rock-wrap': ['brace', 3000, 'Snow piles up against the rock', 'He keeps his grip as moving snow packs around his legs.'],
-  'wedged-binding': ['shed', 2900, 'Leaving the trapped ski', 'He frees one boot and moves onto firm snow.'],
-  'wedged-pull': ['pull', 2900, 'Reaching for the ski', 'He twists back toward the ski.'],
+  'wedged-binding': ['free-boot', 2900, 'Leaving the trapped ski', 'He frees one boot and braces beside the rock.'],
+  'wedged-pull': ['twist-knee', 2900, 'Reaching back twists his knee', 'He twists back toward the ski and slumps against the rock.'],
   'flow-push-up': ['reach', 2900, 'Pushing toward the surface', 'He pushes against the debris toward the surface.'],
   'flow-sit': ['shed', 2900, 'Ski gear breaks loose', 'A piece of gear breaks loose and tumbles away.'],
   'rise-reach': ['reach', 2850, 'Reaching toward the surface', 'One hand shields his face while the other reaches toward the surface.'],
@@ -85,7 +86,6 @@ let sceneId;
 let pending;
 let frame;
 let spin;
-let heartbeat;
 let departure;
 let deadline = 0;
 let timeoutScene;
@@ -101,9 +101,8 @@ function cancelScene() {
   landscape.setDecisionSlowMotion(false);
   cancelAnimationFrame(frame);
   spin?.cancel();
-  heartbeat?.cancel();
   spin = null;
-  heartbeat = null;
+  if (game.dataset.danger === 'urgent') game.dataset.danger = 'active';
   deadline = 0;
   timeoutScene = null;
 }
@@ -116,47 +115,45 @@ function showDetail(text) {
 function showTimer(value, label, fraction = 1) {
   const number = String(value);
   const decision = label === 'sec left';
-  const changed = timer.hidden || timerText.textContent !== number;
-  if (changed) timerText.textContent = number;
+  if (timerText.textContent !== number) timerText.textContent = number;
   if (timerCaption.textContent !== label) timerCaption.textContent = label;
   timer.hidden = false;
   const urgent = decision && value <= 3;
   timer.classList.toggle('urgent', urgent);
+  if (decision && game.dataset.danger) {
+    const danger = urgent ? 'urgent' : 'active';
+    if (game.dataset.danger !== danger) game.dataset.danger = danger;
+  }
   if (decision && fraction !== 1) {
     const scale = Math.max(0, Math.min(1, fraction));
     timerFill.style.transform = 'scaleX(' + scale + ')';
   } else {
     timerFill.style.transform = 'scaleX(' + fraction + ')';
   }
+}
 
-  if (decision && changed && !reduced && typeof timer.animate === 'function') {
-    heartbeat?.cancel();
-    const peak = urgent ? 1.14 : 1.082;
-    const glow = urgent ? '0 0 0 9px #ce562738' : '0 0 0 7px #ce68252e';
-    heartbeat = timer.animate([
-      { transform: 'scale(1)', boxShadow: '0 0 0 0 #ce562700', offset: 0 },
-      { transform: 'scale(' + peak + ')', boxShadow: glow, offset: .16 },
-      { transform: 'scale(1)', boxShadow: '0 0 0 0 #ce562700', offset: .31 },
-      { transform: 'scale(' + (1 + (peak - 1) * .64) + ')', boxShadow: glow, offset: .46 },
-      { transform: 'scale(1)', boxShadow: '0 0 0 0 #ce562700', offset: .75 },
-      { transform: 'scale(1)', boxShadow: '0 0 0 0 #ce562700', offset: 1 }
-    ], { duration: 660, easing: 'ease-out' });
-  }
+function setLandscapeStage(stage, options) {
+  landscape.setStage(stage, options);
+  if (stage === 'release' || stage === 'flow') game.dataset.danger = 'active';
+  else delete game.dataset.danger;
 }
 
 function setStage(id, scene) {
-  if (id === 'opening') landscape.setStage('junction');
-  else if (scene.ending === 'slide') landscape.setStage('flow');
-  else if (releaseScenes.has(id)) landscape.setStage('release', {
+  if (id === 'opening') setLandscapeStage('junction');
+  else if (scene.ending === 'slide') setLandscapeStage('flow');
+  else if (releaseScenes.has(id)) setLandscapeStage('release', {
     tucking: id === 'opening-downhill', rockNearby: rockScenes.has(id), rockPulledUp: id === 'rock-pull-up'
   });
-  else if (partiallyCovered.has(id)) landscape.setStage('settle', { burial: partiallyCovered.get(id) });
-  else if (scene.ending === 'fatal') landscape.setStage('ending', { burial: 'critical', searchPhase: 'Dig', airPocket: id === 'snow-air-fatal' });
-  else if (patrolCare.has(id)) landscape.setStage('ending');
-  else if (critical.has(id)) landscape.setStage('rescue', { burial: 'critical', searchPhase: 'Approach', airPocket: id === 'snow-air' });
-  else if (scene.ending === 'snow' || id === 'snow-start') landscape.setStage('settle', { burial: 'pending' });
-  else if (shoulders.has(id)) landscape.setStage('settle');
-  else landscape.setStage(scene.phase === 'slide' ? 'flow' : 'ski');
+  else if (rockAftermaths.has(id)) setLandscapeStage('settle', {
+    rockNearby: true, rockPulledUp: true, rockAftermath: rockAftermaths.get(id)
+  });
+  else if (partiallyCovered.has(id)) setLandscapeStage('settle', { burial: partiallyCovered.get(id) });
+  else if (scene.ending === 'fatal') setLandscapeStage('ending', { burial: 'critical', searchPhase: 'Dig', airPocket: id === 'snow-air-fatal' });
+  else if (patrolCare.has(id)) setLandscapeStage('ending');
+  else if (critical.has(id)) setLandscapeStage('rescue', { burial: 'critical', searchPhase: 'Approach', airPocket: id === 'snow-air' });
+  else if (scene.ending === 'snow' || id === 'snow-start') setLandscapeStage('settle', { burial: 'pending' });
+  else if (shoulders.has(id)) setLandscapeStage('settle');
+  else setLandscapeStage(scene.phase === 'slide' ? 'flow' : 'ski');
 }
 
 function animateTurn(next) {
@@ -190,6 +187,7 @@ function animateChoice(next, [motion, milliseconds, title, description, followTh
 
 function callPatrol(next) {
   const burial = partiallyCovered.get(sceneId) ?? 'none';
+  const waitingAtRock = rockAftermaths.has(sceneId);
   const duration = reduced ? 750 : patrolApproachMs;
   cancelScene();
   choices.replaceChildren();
@@ -201,10 +199,13 @@ function callPatrol(next) {
     heading.textContent = 'Ski patrol approaches by snowmobile';
     story.textContent = 'The crew checks the slope and approaches on a snowmobile from safe terrain.';
     heading.focus({ preventScroll: true });
-    landscape.setStage('rescue', { burial, searchPhase: 'Approach', phaseMs: duration });
+    setLandscapeStage('rescue', {
+      burial, searchPhase: 'Approach', phaseMs: duration,
+      rockNearby: waitingAtRock, rockPulledUp: waitingAtRock
+    });
     pending = setTimeout(() => enter(next), duration);
   };
-  if (burial !== 'partial') {
+  if (burial !== 'partial' && !waitingAtRock) {
     approach();
     return;
   }
@@ -229,6 +230,7 @@ function finishRun(id, ending) {
 }
 
 function travelToBase(id, scene) {
+  delete game.dataset.danger;
   const mode = sledReturns.has(id) ? 'sled' : mobileReturns.has(id) ? 'ride' : scene.ending === 'patrol' ? 'escort' : 'ski';
   const notes = {
     ski: ['Skiing down to base', 'He follows the marked open trail into the base area.'],
@@ -264,12 +266,16 @@ function travelToBase(id, scene) {
 
   if (digOuts.has(id)) {
     phase.textContent = 'Ski patrol';
-    landscape.setStage('ending', { burial: digOuts.get(id), searchPhase: 'Dig' });
+    setLandscapeStage('ending', { burial: digOuts.get(id), searchPhase: 'Dig' });
     pending = setTimeout(start, reduced ? 360 : 1500);
   } else if (scene.ending === 'patrol') {
+    const waitingAtRock = id === 'binding-call-patrol' || id === 'knee-call-patrol';
     phase.textContent = 'Ski patrol';
     [heading.textContent, story.textContent] = notes[mode];
-    landscape.setStage('ending', { burial: mode === 'sled' ? 'recovered' : 'none' });
+    setLandscapeStage('ending', {
+      burial: mode === 'sled' && !waitingAtRock ? 'recovered' : 'none',
+      rockNearby: waitingAtRock, rockPulledUp: waitingAtRock
+    });
     pending = setTimeout(start, reduced ? 300 : 850);
   } else {
     start();
@@ -330,7 +336,7 @@ function enter(id) {
       showDetail(run.hurtKnee ? 'The skier cannot bear weight on the injured knee.' : 'He can bear weight and patrol has a safe route down.');
     } else {
       const duration = reduced ? 750 : patrolApproachMs;
-      landscape.setStage('rescue', { burial: 'glove', searchPhase: 'Approach', phaseMs: duration });
+      setLandscapeStage('rescue', { burial: 'glove', searchPhase: 'Approach', phaseMs: duration });
       showDetail('Patrol checks the slope before approaching the visible glove.');
     }
     const duration = id === 'edge-call' ? 1750 : reduced ? 750 : patrolApproachMs;
@@ -463,7 +469,7 @@ function runRescue(id) {
     showDetail(part.story);
     const minimum = part.name === 'Approach' ? patrolApproachMs : 1450;
     const duration = reduced ? 850 : Math.max(minimum, part.minutes * 165);
-    landscape.setStage('rescue', {
+    setLandscapeStage('rescue', {
       burial: 'critical', searchPhase: part.name, depth: plan.depth, phaseMs: duration,
       airPocket: id === 'snow-air', wideSearch: !run.lastSeen && !run.raisedHand,
       searchMethod: plan.searchMethod
@@ -496,7 +502,7 @@ function startRun(transition) {
   exitButton.hidden = false;
   aboutButton.hidden = true;
   intro.inert = true;
-  landscape.setStage('junction');
+  setLandscapeStage('junction');
   const reveal = () => {
     intro.hidden = true;
     panel.hidden = false;
@@ -514,7 +520,7 @@ function returnToSlope() {
   sceneId = null;
   game.dataset.view = 'home';
   landscape.setAirbag(false);
-  landscape.setStage('idle');
+  setLandscapeStage('idle');
   panel.classList.remove('visible');
   panel.hidden = true;
   intro.hidden = false;
