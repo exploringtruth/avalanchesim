@@ -12,6 +12,7 @@ const aboutButton = byId('about-button');
 const exitButton = byId('exit-button');
 const startButton = byId('start-button');
 const panel = byId('scene');
+const arrivalStamp = byId('arrival-stamp');
 const heading = byId('scene-title');
 const story = byId('scene-story');
 const detail = byId('scene-detail');
@@ -280,6 +281,9 @@ function finishRun(id, ending) {
     const [,text,tone] = baseStamps.find(([minimum]) => points >= minimum);
     phase.textContent = text;
     phase.dataset.arrival = tone;
+    arrivalStamp.textContent = text;
+    arrivalStamp.dataset.arrival = tone;
+    arrivalStamp.hidden = false;
   }
   const replay = document.createElement('button');
   const shortcut = document.createElement('kbd');
@@ -587,6 +591,7 @@ function startRun() {
   exitButton.hidden = false;
   aboutButton.hidden = true;
   intro.inert = true;
+  arrivalStamp.hidden = true;
   panel.classList.remove('visible');
   panel.hidden = true;
   setLandscapeStage('junction');
@@ -609,6 +614,7 @@ function returnToSlope() {
   game.dataset.view = 'home';
   landscape.setAirbag(false);
   setLandscapeStage('idle');
+  arrivalStamp.hidden = true;
   panel.classList.remove('visible');
   panel.hidden = true;
   intro.hidden = false;

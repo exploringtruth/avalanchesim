@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#eef3ee">
   <meta name="description" content="A side-view avalanche decision game. Ski the chute and see how terrain, burial and rescue shape the outcome.">
   <title>Avalanche Simulator</title>
-  <link rel="stylesheet" href="./styles.css?v=base-stamp">
-  <script type="module" src="./game.js?v=rock-injury"></script>
+  <link rel="stylesheet" href="./styles.css?v=arrival-stamp">
+  <script type="module" src="./game.js?v=arrival-stamp"></script>
 </head>
 <body>
   <main class="game" data-view="home">
@@ -68,6 +68,10 @@
       </div>
       <p class="announcement" id="announcement" role="status" aria-atomic="true"></p>
     </section>
+
+    <div class="arrival-overlay" aria-hidden="true">
+      <p class="arrival-stamp" id="arrival-stamp" hidden></p>
+    </div>
 
     <p class="speed-hint">
       <span class="speed-hint-ready">Press <kbd>Enter</kbd> to speed up</span>
