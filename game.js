@@ -2,7 +2,7 @@ import {
   airbagAvailable, applyScene, automaticNext, burialWheel, createRun,
   endingScore, getChoices, rescuePlan, survivalWheel, wheelOutcome
 } from './simulation.js?v=rock-injury';
-import { createLandscape, junctionStopMs } from './landscape.js?v=tree-edge';
+import { createLandscape, junctionStopMs } from './landscape.js?v=skier-gear';
 
 const byId = id => document.getElementById(id);
 const game = document.querySelector('.game');
@@ -584,7 +584,7 @@ function startRun() {
   setSceneRate(1);
   sceneId = null;
   run = createRun(carrying.checked, beacon.checked);
-  landscape.setAirbag(false);
+  landscape.setGear(run.carryAirbag, run.wearBeacon);
   game.dataset.view = 'run';
   exitButton.hidden = false;
   aboutButton.hidden = true;
@@ -610,7 +610,7 @@ function returnToSlope() {
   setSceneRate(1);
   sceneId = null;
   game.dataset.view = 'home';
-  landscape.setAirbag(false);
+  previewGear();
   setLandscapeStage('idle');
   endingStamp.hidden = true;
   panel.classList.remove('visible');
@@ -623,6 +623,13 @@ function returnToSlope() {
   startButton.focus();
 }
 
+function previewGear() {
+  landscape.setGear(carrying.checked, beacon.checked);
+}
+
+carrying.addEventListener('change', previewGear);
+beacon.addEventListener('change', previewGear);
+previewGear();
 startButton.addEventListener('click', startRun);
 exitButton.addEventListener('click', returnToSlope);
 aboutButton.addEventListener('click', () => about.showModal());

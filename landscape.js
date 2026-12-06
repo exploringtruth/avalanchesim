@@ -89,6 +89,49 @@ function drawPole(ctx, grip, tip) {
   line(ctx,[grip,tip],limbColor,1.55);
 }
 
+function gearFrame([x,y], [hipX,hipY], yaw = 0) {
+  const length = Math.hypot(hipX-x,hipY-y) || 1;
+  const dx = (hipX-x)/length;
+  const dy = (hipY-y)/length;
+  const cos = Math.cos(yaw);
+  const sin = Math.sin(yaw);
+  return ([front,down,side = 0]) => {
+    const across = front*cos-side*sin;
+    const along = down+.22*(front*sin+side*cos);
+    return [x+dx*along+dy*across,y+dy*along-dx*across];
+  };
+}
+
+function drawBackpack(ctx, at, { backpack, inflated }) {
+  if (!backpack) return;
+  if (inflated) {
+    circle(ctx,...at([-23,4,-12]),12,'#e58849');
+    circle(ctx,...at([-28,12,0]),13,'#ec9755');
+    circle(ctx,...at([-22,22,11]),10,'#f4aa64');
+  }
+  const shell = [[-2,2,-8],[-11,-3,-13],[-19,3,-15],[-21,20,-14],
+    [-16,29,12],[-7,28,12],[-2,22,8],[-2,2,-8]].map(at);
+  line(ctx,shell,'#fbf8f1',3.2);
+  polygon(ctx,shell,'#883f34');
+  polygon(ctx,[[-16,0,-13],[-19,6,-14],[-20,20,-13],[-15,26,10],[-12,21,8],[-13,5,-11]].map(at),'#a9513b');
+  line(ctx,[[-17,10,-12],[-12,9,6],[-7,12,10]].map(at),'#e0966d',1.4);
+}
+
+function drawGearHarness(ctx, at, { backpack, beacon }) {
+  if (backpack) {
+    line(ctx,[[-4,1,5],[3,7,5],[4,17,5],[1,25,5]].map(at),'#60362f',2.4);
+    line(ctx,[[5,9,5],[5,13,5]].map(at),'#f4ad48',2.5);
+  }
+  if (beacon) {
+    line(ctx,[[0,10,8],[6,17,9],[3,25,9]].map(at),'#334849',2.3);
+    const shell = [[3,15,7],[11,15,12],[12,24,12],[10,27,11],[3,27,7]].map(at);
+    line(ctx,[...shell,shell[0]],'#23414a',2.5);
+    polygon(ctx,shell,'#63cdd6');
+    line(ctx,[[5,18,8],[9,18,11]].map(at),'#23414a',1.6);
+    circle(ctx,...at([7,23,10]),1.1,'#e3f5ec');
+  }
+}
+
 function skiJoints(motion, upright, {tuck = 0, reach = 0, shield = 0, yaw = 0} = {}) {
   const bob = Math.sin(motion) * (1.4 - tuck);
   const carve = Math.sin(motion * .54) * (2 - tuck);
@@ -125,12 +168,13 @@ function skierPitch(slope, yaw, tumble) {
   return slope*Math.cos(yaw)-.13*Math.sin(yaw)+tumble;
 }
 
-function drawSkier(ctx, x, y, scale, {tilt, tumble, motion, airbag, upright, pose, yaw, hockey}) {
+function drawSkier(ctx, x, y, scale, {tilt, tumble, motion, gear, upright, pose, yaw, hockey}) {
   const {hip, shoulder, head, limbs} = skiJoints(motion,upright,{...pose,yaw});
   const project = skiProjection(yaw);
   const sin = Math.sin(yaw);
   const stroke = (points,color,width) => line(ctx,points.map(project),color,width);
   const atBoot = ([x,y,depth]) => ([dx,dy]) => project([x+dx,y+dy,depth]);
+  const gearAt = gearFrame(project(shoulder),project(hip),yaw);
 
   ctx.save();
   ctx.translate(x, y);
@@ -145,11 +189,7 @@ function drawSkier(ctx, x, y, scale, {tilt, tumble, motion, airbag, upright, pos
   ctx.ellipse(-4,4,39-12*sin,5+4*sin,0,0,TAU);
   ctx.fill();
 
-  if (airbag) {
-    stroke([hip,[shoulder[0]-15,shoulder[1]+4,0]],'#d77848',10);
-    circle(ctx,...project([shoulder[0]-25,shoulder[1]+1,-5]),11,'#e4804b');
-    circle(ctx,...project([shoulder[0]-32,shoulder[1]+1,-5]),7,'#f3a560');
-  }
+  drawBackpack(ctx,gearAt,gear);
   for (const [index,limb] of limbs.entries()) {
     drawSki(ctx,atBoot(limb.ankle));
     stroke([limb.hip,limb.knee,limb.ankle],'#faf8f1',7.4);
@@ -169,6 +209,7 @@ function drawSkier(ctx, x, y, scale, {tilt, tumble, motion, airbag, upright, pos
     stroke([limb.shoulder,limb.elbow,limb.hand],limbColor,index ? 4.7 : 4.1);
     circle(ctx,...project(limb.hand),2.8,limbColor);
   }
+  drawGearHarness(ctx,gearAt,gear);
   const helmet = project(head);
   circle(ctx,...helmet,9,limbColor);
   circle(ctx,...helmet,7.1,'#f5ad35');
@@ -177,7 +218,7 @@ function drawSkier(ctx, x, y, scale, {tilt, tumble, motion, airbag, upright, pos
 }
 
 function drawCaughtSkier(ctx, x, y, scale, {
-  angle, airbag, flail = 0, reach = 0, shield = 0, call = 0, signal = 0, rest = 0,
+  angle, gear, flail = 0, reach = 0, shield = 0, call = 0, signal = 0, rest = 0,
   skiOff = false, looseSki = null, boarding = null
 }) {
   const ink = '#304043';
@@ -203,18 +244,14 @@ function drawCaughtSkier(ctx, x, y, scale, {
   const farBoot = joint('farBoot',farSkiBoot);
   const nearHand = joint('nearHand',[-7-16*shield-17*call,17-25*rest-14*shield-5*call+flail*6]);
   const farHand = joint('farHand',[-32-12*reach,10-19*reach-34*signal-flail*9]);
+  const gearAt = gearFrame(neck,hip,Math.PI*(1-move));
   ctx.save();
   ctx.translate(x,y);
   ctx.rotate(angle);
   ctx.scale(scale,scale);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  if (airbag && move < .55) {
-    line(ctx,[[-7,-5],[1,-15]],'#b35f43',7);
-    circle(ctx,-12,-14,11,'#db7748');
-    circle(ctx,1,-18,13,'#e78349');
-    circle(ctx,7,-22,8,'#f3a263');
-  }
+  drawBackpack(ctx,gearAt,gear);
   const farSki = bootFrame(farBoot,.13+flail*.21);
   const nearAngle = -.29-flail*.24;
   const nearSki = bootFrame(nearBoot,nearAngle);
@@ -237,6 +274,7 @@ function drawCaughtSkier(ctx, x, y, scale, {
   drawBoot(ctx,nearSki,limbColor);
   line(ctx,[hip,neck],'#d18c68',7.6);
   line(ctx,[neck,joint('nearElbow',[1,13-16*rest+flail*4]),nearHand],limbColor,4.7);
+  drawGearHarness(ctx,gearAt,gear);
   const helmet = boarding ? 9+(passengerHelmet*boarding.vehicleScale-9)*move : 9;
   circle(ctx,...head,helmet,ink);
   circle(ctx,...head,helmet*(6.8/9),'#f5ad35');
@@ -263,7 +301,7 @@ const sledPassengerJoints = {
   nearHand: [-75,-6], farHand: [-76,-8]
 };
 
-function drawTreeSkier(ctx, x, y, scale, slope, obstacleX, treeY, {seconds, sway, pullUp, airbag, freed, injured, call, sitting, boarding, approach}) {
+function drawTreeSkier(ctx, x, y, scale, slope, obstacleX, treeY, {seconds, sway, pullUp, gear, freed, injured, call, sitting, boarding, approach}) {
   const reach = smoothStep(seconds / treeReachSeconds);
   const hang = smoothStep((seconds - .48) / .76);
   const sit = ([x,y],[seatX,seatY]) => [x+(seatX-x)*sitting,y+(seatY-y)*sitting];
@@ -291,6 +329,7 @@ function drawTreeSkier(ctx, x, y, scale, slope, obstacleX, treeY, {seconds, sway
   };
   const chest = joint(skiShoulder,shoulder,'shoulder');
   const waist = joint(skiHip,hip,'hip');
+  const gearAt = gearFrame(chest,waist,approach.yaw*(1-hang)+(boarding?.sled ? .65*boarding.progress : 0));
   const restingHead = [shoulder[0]-7+12*sitting,shoulder[1]-12];
   const head = joint(skiHead,restingHead,'head');
   const nearKnee = joint(near.knee,sit([hip[0]+12,hip[1]+18+sway*.3-10*injured],[7,26-4*injured]),'nearKnee');
@@ -309,6 +348,7 @@ function drawTreeSkier(ctx, x, y, scale, slope, obstacleX, treeY, {seconds, sway
   ctx.scale(scale,scale);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
+  drawBackpack(ctx,gearAt,gear);
   const skiFrame = (limb, boot, angle) => {
     const [x,y] = startPoint(limb.ankle);
     const landed = bootFrame(boot,angle);
@@ -334,7 +374,6 @@ function drawTreeSkier(ctx, x, y, scale, slope, obstacleX, treeY, {seconds, sway
   line(ctx,[nearBoot,nearKnee,waist,chest],limbColor,5.1);
   drawBoot(ctx,nearSki,limbColor);
   line(ctx,[waist,chest],'#f1b68c',6.4);
-  if (airbag) circle(ctx,chest[0]-12,chest[1]+8,11,'#e4804b');
   if (reach < 1) {
     ctx.save();
     ctx.globalAlpha *= 1-reach;
@@ -343,6 +382,7 @@ function drawTreeSkier(ctx, x, y, scale, slope, obstacleX, treeY, {seconds, sway
     ctx.restore();
   }
   line(ctx,[chest,joint(near.elbow,nearElbow,'nearElbow',reach),frontGlove],limbColor,4.8);
+  drawGearHarness(ctx,gearAt,gear);
   line(ctx,[chest,[head[0],head[1]+6]],'#263237',2.7);
   if (call > .08) {
     ctx.fillStyle = '#28393d';
@@ -358,17 +398,20 @@ function drawTreeSkier(ctx, x, y, scale, slope, obstacleX, treeY, {seconds, sway
   ctx.restore();
 }
 
-function drawPassenger(ctx, p) {
+function drawPassenger(ctx, p, gear, yaw = 0) {
+  const gearAt = gearFrame(p.shoulder,p.hip,yaw);
+  drawBackpack(ctx,gearAt,gear);
   line(ctx,[p.hip,p.farKnee,p.farBoot],limbColor,3.8);
   line(ctx,[p.hip,p.nearKnee,p.nearBoot],limbColor,4.4);
   line(ctx,[p.shoulder,p.farElbow,p.farHand],limbColor,3.4);
   line(ctx,[p.hip,p.shoulder],'#f1b68c',6.4);
   line(ctx,[p.shoulder,p.nearElbow,p.nearHand],limbColor,4.2);
+  drawGearHarness(ctx,gearAt,gear);
   circle(ctx,...p.head,passengerHelmet,limbColor);
   circle(ctx,...p.head,passengerHelmet*.79,'#f5ad35');
 }
 
-function drawSnowmobile(ctx, x, y, scale, tilt, facing, { passenger = false, sled = false, emptySled = false } = {}) {
+function drawSnowmobile(ctx, x, y, scale, tilt, facing, { passenger = false, sled = false, emptySled = false, gear = {} } = {}) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(tilt);
@@ -385,7 +428,7 @@ function drawSnowmobile(ctx, x, y, scale, tilt, facing, { passenger = false, sle
   polygon(ctx, [[19,-26],[16,-39],[26,-34],[32,-26]], '#a9c4bd');
   line(ctx, [[5,-23],[15,-32],[21,-32]], '#495752', 3);
   line(ctx, [[30,-23],[37,-19]], '#ffdc87', 3.4);
-  if (passenger) drawPassenger(ctx,passengerJoints);
+  if (passenger) drawPassenger(ctx,passengerJoints,gear);
   line(ctx, [[-11,-23],[1,-17],[7,-11]], '#374641', 5.1);
   line(ctx, [[-11,-24],[1,-48]], '#d4795c', 9);
   line(ctx, [[1,-47],[8,-35],[17,-31]], '#875747', 4.8);
@@ -395,7 +438,7 @@ function drawSnowmobile(ctx, x, y, scale, tilt, facing, { passenger = false, sle
     line(ctx, [[-34,-6],[-51,-3]], '#5a6c63', 1.5);
     line(ctx, [[-129,0],[-122,5],[-54,5],[-49,0]], '#ac503a', 3.5);
     polygon(ctx, [[-126,2],[-120,-6],[-55,-6],[-52,2]], '#daa174');
-    if (!emptySled) drawPassenger(ctx,sledPassengerJoints);
+    if (!emptySled) drawPassenger(ctx,sledPassengerJoints,gear,.65);
   }
   ctx.restore();
 }
@@ -438,7 +481,7 @@ function drawPatrol(ctx, x, y, scale, time, task) {
 export function createLandscape(canvas, reducedMotion) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return {
-    setStage() {}, setAirbag() {}, turnTowardEdge() {}, setDecisionSlowMotion() {}, setPlaybackRate() {}, performAction() {},
+    setStage() {}, setGear() {}, setAirbag() {}, turnTowardEdge() {}, setDecisionSlowMotion() {}, setPlaybackRate() {}, performAction() {},
     skiToBase(_mode, onArrive) { onArrive(); }
   };
   const sceneAnchor = canvas.parentElement?.querySelector('.scene-anchor');
@@ -448,7 +491,7 @@ export function createLandscape(canvas, reducedMotion) {
   let scale = 1;
   let ratio = 1;
   let stage = 'idle';
-  let airbag = false;
+  let gear = { backpack: false, beacon: false, inflated: false };
   let distance = 0;
   let view = 0;
   let settled = 0;
@@ -860,7 +903,7 @@ export function createLandscape(canvas, reducedMotion) {
     return {
       angle: rockImpact ? Math.PI*.82+smoothStep(seconds/1.5)*TAU+Math.sin(seconds*4.2)*.64
         : .2 + smoothStep(seconds/1.55)*TAU + Math.sin(seconds*4.2)*.94,
-      flail: Math.sin(seconds*8.6), airbag, skiOff,
+      flail: Math.sin(seconds*8.6), gear, skiOff,
       looseSki: shedding && skiOff ? smoothStep((progress-.20)/.64) : null,
       ...actionPose()
     };
@@ -868,7 +911,7 @@ export function createLandscape(canvas, reducedMotion) {
 
   function carryLift() {
     const impactAge = obstacle?.impactAt == null ? Infinity : clock-obstacle.impactAt;
-    return snowFlow*(airbag ? 28 : 19)-23*Math.exp(-impactAge*4);
+    return snowFlow*(gear.inflated ? 28 : 19)-23*Math.exp(-impactAge*4);
   }
 
   function settlingProgress() {
@@ -880,20 +923,20 @@ export function createLandscape(canvas, reducedMotion) {
     const critical = burial === 'critical';
     const crest = moundTop(x,x);
     const slopeAngle = Math.atan(chutePitch);
-    const restingAngle = slopeAngle-(airbag ? .22 : .12);
-    const restingOffset = airbag ? -6 : -1;
+    const restingAngle = slopeAngle-(gear.inflated ? .22 : .12);
+    const restingOffset = gear.inflated ? -6 : -1;
     const settle = pending ? smoothStep(settlingProgress()) : 1;
     const reveal = reducedMotion || burialRevealAt === null ? 1
       : smoothStep((presentationTime-burialRevealAt)/1.15);
     const faceDepth = Math.max(22,Math.min(105,burialDepth*.66));
-    const criticalAngle = slopeAngle-(airbag ? .016 : .44+1.05*smoothStep((faceDepth-34)/63));
+    const criticalAngle = slopeAngle-(gear.inflated ? .016 : .44+1.05*smoothStep((faceDepth-34)/63));
     const targetAngle = critical ? criticalAngle : restingAngle;
     const sin = Math.sin(targetAngle);
     const cos = Math.cos(targetAngle);
     const headX = x+(-24*cos+4*sin)*scale;
     const headSurfaceOffset = (moundTop(headX,x)-crest)/scale;
     const targetOffset = critical ? headSurfaceOffset+faceDepth+24*sin+4*cos
-      : burial === 'shallow' || burial === 'glove' ? (airbag ? 1 : 9) : restingOffset;
+      : burial === 'shallow' || burial === 'glove' ? (gear.inflated ? 1 : 9) : restingOffset;
     const free = motion?.kind === 'free' ? smoothStep(actionProgress()) : 0;
     const movingPose = pending ? settling.pose : null;
     const roll = movingPose && Math.atan2(Math.sin(restingAngle-movingPose.angle),Math.cos(restingAngle-movingPose.angle));
@@ -904,7 +947,7 @@ export function createLandscape(canvas, reducedMotion) {
       y: pending ? carryY+(restY-carryY)*settle : restY+((targetOffset-restingOffset)*reveal-31*free)*scale,
       angle: pending ? movingPose.angle+roll*settle : restingAngle+(targetAngle-restingAngle)*reveal-.26*free,
       flail: pending ? movingPose.flail*(1-settle) : 0,
-      airbag, skiOff: shedSki,
+      gear, skiOff: shedSki,
       call: motion?.kind === 'call' ? smoothStep(actionProgress()*3) : 0,
       signal: burial === 'glove' ? 1 : motion?.kind === 'signal' ? smoothStep(actionProgress()*2) : 0,
       reach: pending ? movingPose.reach*(1-settle) : 0,
@@ -971,8 +1014,13 @@ export function createLandscape(canvas, reducedMotion) {
     if (burial === 'recovered') {
       const y = surface(x);
       line(ctx, [[x-34*scale,y+2],[x+31*scale,y+3]], '#ba5e3e', 3.8*scale);
-      line(ctx, [[x-23*scale,y-3*scale],[x-9*scale,y-10*scale],[x+18*scale,y-8*scale]], '#586c65', 5*scale);
-      circle(ctx,x+22*scale,y-9*scale,5.4*scale,'#d79a50');
+      ctx.save();
+      ctx.translate(x+83*scale,y+8*scale);
+      ctx.scale(scale,scale);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      drawPassenger(ctx,sledPassengerJoints,gear,.65);
+      ctx.restore();
     }
   }
 
@@ -993,7 +1041,7 @@ export function createLandscape(canvas, reducedMotion) {
     const startX = x-approach.depth*Math.min(40,width*.045);
     const startY = surface(startX)+approach.depth*63*scale;
     drawTreeSkier(ctx,startX,startY,scale,slope,obstacleX,surface(obstacleX),{
-      seconds, sway, pullUp: raised, airbag: airbag && (!boarding || boarding.progress < .55),
+      seconds, sway, pullUp: raised, gear,
       freed, injured, call: boarding ? call*(1-boarding.progress) : call, sitting, boarding, approach
     });
   }
@@ -1262,7 +1310,8 @@ export function createLandscape(canvas, reducedMotion) {
     if (baseRide?.mode === 'ride' || baseRide?.mode === 'sled') {
       drawSnowmobile(ctx,heroX,heroY,scale*snowmobileScale,slope,1,{
         passenger: baseRide.mode === 'ride',
-        sled: baseRide.mode === 'sled'
+        sled: baseRide.mode === 'sled',
+        gear
       });
     } else if (burial === 'none' && obstacle && obstacle.grabbedAt !== null) {
       if (!boarding) drawBracedSkier(heroX,slope,obstacleX);
@@ -1277,7 +1326,7 @@ export function createLandscape(canvas, reducedMotion) {
         : .77*hockey+.68*turn.braking;
       drawSkier(ctx,heroX,heroY-lift,scale*(1+turn.depth*.35),{
         tilt:skiAngle, tumble:tumble*(1-turn.depth), motion:speed > 25 ? clock*10 : 0,
-        airbag, upright, pose, yaw:.85*hockey+turn.yaw*(1-hockey), hockey
+        gear, upright, pose, yaw:.85*hockey+turn.yaw*(1-hockey), hockey
       });
       brakingSnow(heroX,heroY,hockey);
       if (baseRide?.mode === 'escort') {
@@ -1424,7 +1473,7 @@ export function createLandscape(canvas, reducedMotion) {
     const snowLeft = transferring ? 0 : stoppingSlide ? smoothStep((slideProgress-.23)/.77) : 1-clearing;
     covered += ((burial === 'none' || burial === 'recovered' ? 0 : snowLeft) - covered) * follow;
     const moundTarget = buriedAtTree() ? 46*(reducedMotion ? 1 : smoothStep((presentationTime-obstacle.braceAt)/2.2)) : {
-      pending: airbag ? 31 : 46, partial: 25, shallow: 34, glove: 34,
+      pending: gear.inflated ? 31 : 46, partial: 25, shallow: 34, glove: 34,
       critical: Math.min(91,33+burialDepth*.34)
     }[burial] ?? 0;
     moundHeight += (moundTarget*snowLeft-moundHeight)*follow;
@@ -1534,7 +1583,8 @@ export function createLandscape(canvas, reducedMotion) {
       airPocket = Boolean(details.airPocket);
       searchPhase = details.searchPhase ?? '';
     },
-    setAirbag(value) { airbag = value; },
+    setGear(backpack, beacon) { gear = { backpack, beacon, inflated: false }; },
+    setAirbag(value) { gear.inflated = value; },
     setDecisionSlowMotion(value) { slowMotion = value; },
     setPlaybackRate(value) { playbackRate = value; },
     performAction(kind, milliseconds) {
@@ -1623,7 +1673,6 @@ export function createLandscape(canvas, reducedMotion) {
       turnOrigin = null;
       takingOpenTrail = false;
       slowMotion = false;
-      airbag = false;
     }
   };
 }
