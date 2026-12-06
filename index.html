@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#eef3ee">
   <meta name="description" content="A side-view avalanche decision game. Ski the chute and see how terrain, burial and rescue shape the outcome.">
   <title>Avalanche Simulator</title>
-  <link rel="stylesheet" href="./styles.css?v=enter-shortcuts">
-  <script type="module" src="./game.js?v=turn-poles"></script>
+  <link rel="stylesheet" href="./styles.css?v=speed-hint">
+  <script type="module" src="./game.js?v=chute-burial"></script>
 </head>
 <body>
   <main class="game" data-view="home">
@@ -69,13 +69,18 @@
       <p class="announcement" id="announcement" role="status" aria-atomic="true"></p>
     </section>
 
+    <p class="speed-hint">
+      <span class="speed-hint-ready">Press <kbd>Enter</kbd> to speed up</span>
+      <span class="speed-hint-active">3× speed</span>
+    </p>
     <p class="location" id="location"><span aria-hidden="true"></span>Upper chute</p>
   </main>
 
   <dialog id="about" aria-labelledby="about-title">
     <form method="dialog">
       <h2 id="about-title">How to play</h2>
-      <p>Pick an action before the countdown reaches zero. The scene slows while you choose. When snow or chance controls the outcome, the wheel spins on its own.</p>
+      <p>Pick an action before the countdown reaches zero. The scene slows while you choose. Press Enter to play, replay, or speed up animations between choices.</p>
+      <p>When snow or chance controls the outcome, the wheel spins on its own.</p>
       <p>With the beacon equipped, patrol searches for its signal and confirms a burial with a probe. Without a beacon, patrol searches for surface clues and spends more time probing. The rescue clock advances in simulated minutes.</p>
       <p>The wheel uses observed burial groups. Search and digging times are modeled for this scenario.</p>
       <p>Each ending gives a score out of 100. Staying on the open trail earns the highest score.</p>

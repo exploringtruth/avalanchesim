@@ -312,6 +312,26 @@ h1 {
 .source-note { margin: 0; font-size: 0.77rem; color: #4c605a; line-height: 1.43; }
 .announcement { font-weight: 700; font-size: 0.91rem; margin: 9px 0 0; }
 .announcement:empty { display: none; }
+.speed-hint {
+  display: none;
+  position: absolute;
+  right: clamp(20px, 4.5vw, 72px);
+  bottom: max(51px, calc(env(safe-area-inset-bottom) + 26px));
+  z-index: 2;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid #5c6d6755;
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 650;
+  pointer-events: none;
+}
+.speed-hint kbd { font: inherit; font-weight: 800; }
+.game:has(.scene:not([hidden]) .choices:empty) .speed-hint { display: block; }
+.speed-hint-active, .game[data-fast-forward] .speed-hint-ready { display: none; }
+.game[data-fast-forward] .speed-hint-active { display: inline; }
 .location {
   position: absolute;
   right: clamp(20px, 4.5vw, 72px);
@@ -351,6 +371,7 @@ dialog .primary { margin-top: 3px; }
   .top-actions { gap: 3px 10px; }
   .text-button { font-size: 0.77rem; }
   .scene { width: calc(100% - 28px); margin: auto 14px max(20px, env(safe-area-inset-bottom)); padding: 15px 15px 16px; }
+  .speed-hint { position: static; align-self: flex-end; margin: -8px 14px max(12px, env(safe-area-inset-bottom)) auto; }
   .game[data-view="run"] .location { display: none; }
   .game[data-view="run"] { padding-top: 0; }
   .intro-copy { text-shadow: 0 1px 7px #fffff6; }
