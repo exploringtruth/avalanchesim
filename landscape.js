@@ -103,24 +103,44 @@ function gearFrame([x,y], [hipX,hipY], yaw = 0) {
   };
 }
 
-const packProfile = [[-3,6],[-6,2],[-13,2],[-18,5],[-20,10],[-20,21],[-17,26],[-12,28],[-6,27],[-3,23]];
-const packNear = packProfile.map(([front,down]) => [front,down,9]);
-const packFar = packProfile.map(([front,down]) => [front,down,-9]);
-const packEdgeColors = ['#a85b45','#b06a4e','#ae624b','#9e503d','#a9513b','#974535','#843c33','#75362f','#74372f','#8b4537'];
-const packFaces = [
-  { points: packNear, color: '#883f34' },
-  { points: [...packFar].reverse(), color: '#883f34' },
-  ...packEdgeColors.map((color,index) => {
-    const next = (index+1)%packProfile.length;
-    return { points: [packNear[next],packNear[index],packFar[index],packFar[next]], color };
-  })
-];
+function gearFaces(profile, nearSide, farSide, faceColor, edgeColors) {
+  const near = profile.map(([front,down]) => [front,down,nearSide]);
+  const far = profile.map(([front,down]) => [front,down,farSide]);
+  return [
+    { points: near, color: faceColor },
+    { points: [...far].reverse(), color: faceColor },
+    ...edgeColors.map((color,index) => {
+      const next = (index+1)%profile.length;
+      return { points: [near[next],near[index],far[index],far[next]], color };
+    })
+  ];
+}
+
+const packFaces = gearFaces(
+  [[-3,6],[-6,2],[-13,2],[-18,5],[-20,10],[-20,21],[-17,26],[-12,28],[-6,27],[-3,23]],
+  9,-9,'#883f34',
+  ['#a85b45','#b06a4e','#ae624b','#9e503d','#a9513b','#974535','#843c33','#75362f','#74372f','#8b4537']
+);
+const beaconSide = 11;
+const beaconFaces = gearFaces(
+  [[11,13],[10,12],[5,12],[3.5,13.5],[3.5,22],[5,24],[10,24],[11,22.5]],
+  beaconSide,5,'#63cdd6',
+  ['#61bbc6','#84d2d9','#61bbc6','#39818b','#387985','#326a75','#348391','#459fac']
+);
 
 function isVisibleFace(points) {
   const [x,y] = points[0];
   const [x1,y1] = points[1];
   const [x2,y2] = points[2];
   return (x1-x)*(y2-y)-(y1-y)*(x2-x) < 0;
+}
+
+function drawGearShell(ctx, at, panels, outline, width) {
+  // Use closed faces so the gear keeps its volume as the skier turns sideways.
+  const faces = panels.map(({ points,color }) => ({ points: points.map(at),color }))
+    .filter(({ points }) => isVisibleFace(points));
+  for (const { points } of faces) line(ctx,[...points,points[0]],outline,width);
+  for (const { points,color } of faces) polygon(ctx,points,color);
 }
 
 function drawBackpack(ctx, at, { backpack, inflated }) {
@@ -130,11 +150,7 @@ function drawBackpack(ctx, at, { backpack, inflated }) {
     circle(ctx,...at([-28,12,0]),13,'#ec9755');
     circle(ctx,...at([-22,22,11]),10,'#f4aa64');
   }
-  // Draw closed panels so the profile keeps its volume at sideways angles.
-  const faces = packFaces.map(({ points,color }) => ({ points: points.map(at),color }))
-    .filter(({ points }) => isVisibleFace(points));
-  for (const { points } of faces) line(ctx,[...points,points[0]],'#fbf8f1',2.8);
-  for (const { points,color } of faces) polygon(ctx,points,color);
+  drawGearShell(ctx,at,packFaces,'#fbf8f1',2.8);
 
   const seam = [[-20,13,-9],[-20,13,9]].map(at);
   if (isVisibleFace([[-20,21,9],[-20,10,9],[-20,10,-9]].map(at))) {
@@ -148,12 +164,14 @@ function drawGearHarness(ctx, at, { backpack, beacon }) {
     line(ctx,[[5,9,5],[5,13,5]].map(at),'#f4ad48',2.5);
   }
   if (beacon) {
-    line(ctx,[[0,10,8],[6,17,9],[3,25,9]].map(at),'#334849',2.3);
-    const shell = [[3,15,7],[11,15,12],[12,24,12],[10,27,11],[3,27,7]].map(at);
-    line(ctx,[...shell,shell[0]],'#23414a',2.5);
-    polygon(ctx,shell,'#63cdd6');
-    line(ctx,[[5,18,8],[9,18,11]].map(at),'#23414a',1.6);
-    circle(ctx,...at([7,23,10]),1.1,'#e3f5ec');
+    line(ctx,[[1,8,5],[4,14,6],[5,20,6],[2,24,5]].map(at),'#334849',2.2);
+    drawGearShell(ctx,at,beaconFaces,'#23414a',1.8);
+    const screen = [[9.5,15,beaconSide],[5,15,beaconSide],
+      [5,18,beaconSide],[9.5,18,beaconSide]].map(at);
+    if (isVisibleFace(screen)) {
+      polygon(ctx,screen,'#23414a');
+      circle(ctx,...at([7.25,21,beaconSide]),.9,'#e3f5ec');
+    }
   }
 }
 
