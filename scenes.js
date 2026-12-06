@@ -181,9 +181,9 @@ export const scenes = {
   },
   "flow-sit": {
     "parent": "slide-start",
-    "choice": "Shed skis or poles, if reachable",
-    "title": "Still caught after shedding gear",
-    "story": "He gets a pole or ski loose. The flow keeps carrying him and begins to slow. One hand is still near his face.",
+    "choice": "Try to shed a ski",
+    "title": "Still caught with one ski",
+    "story": "One ski comes loose. The flow keeps carrying him and begins to slow. One hand is still near his face.",
     "phase": "slide"
   },
   "swept-timeout": {

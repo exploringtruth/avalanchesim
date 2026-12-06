@@ -1,8 +1,8 @@
 import {
   airbagAvailable, applyScene, automaticNext, burialWheel, createRun,
   endingScore, getChoices, rescuePlan, survivalWheel, wheelOutcome
-} from './simulation.js?v=beacon-choice';
-import { createLandscape, junctionStopMs } from './landscape.js?v=rock-approach';
+} from './simulation.js?v=ski-release';
+import { createLandscape, junctionStopMs } from './landscape.js?v=rough-chute';
 
 const byId = id => document.getElementById(id);
 const game = document.querySelector('.game');
@@ -53,7 +53,7 @@ const partiallyCovered = new Map([
 const edgeTurns = new Set(['avoid-closed-trail', 'opening-edge', 'downhill-turn', 'flow-upright', 'edge-commit', 'edge-finish']);
 const actionSequences = {
   'avalanche-release': ['cross', 2800, 'Skiing past the closure rope', 'He skis past the closure rope.'],
-  'opening-downhill': ['tuck', 5000, 'Skiing straight downhill', 'He drops into a tuck and points both skis down the fall line.'],
+  'opening-downhill': ['tuck', 5000, 'Skiing straight downhill', 'He stays in a tuck and flexes his knees over the rough snow.'],
   'downhill-drop': ['drop', 2050, 'Skiing over the drop', 'His skis leave the lip and come back down ahead of the moving snow.', 1700],
   'edge-rock': ['grab', 3300, 'Reaching for the rock', 'He stretches out as the snow pulls on his skis.'],
   'rock-pull-up': ['pull', 3300, 'Pulling onto the shoulder', 'He pulls his chest onto the shoulder while a ski catches below.'],
@@ -61,7 +61,7 @@ const actionSequences = {
   'wedged-binding': ['free-boot', 2900, 'Leaving the trapped ski', 'He frees one boot and braces beside the rock.'],
   'wedged-pull': ['twist-knee', 2900, 'Reaching back twists his knee', 'He twists back toward the ski and slumps against the rock.'],
   'flow-push-up': ['reach', 2900, 'Pushing toward the surface', 'He pushes against the debris toward the surface.'],
-  'flow-sit': ['shed', 2900, 'Ski gear breaks loose', 'A piece of gear breaks loose and tumbles away.'],
+  'flow-sit': ['shed', 2900, 'One ski breaks loose', 'The binding releases and the ski tumbles away from his boot.'],
   'rise-reach': ['reach', 2850, 'Reaching toward the surface', 'One hand shields his face while the other reaches toward the surface.'],
   'edge-hold': ['shield', 2800, 'Protecting his face', 'He brings a hand up as debris closes around him.'],
   'gear-space': ['shield', 2800, 'Making breathing space', 'He cups his hand just in front of his mouth.'],

@@ -1,4 +1,4 @@
-import { scenes } from './scenes.js?v=scene-headings';
+import { scenes } from './scenes.js?v=ski-release';
 
 const slideEntries = {
   'opening-timeout': { lastSeen: true },
