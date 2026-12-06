@@ -2,7 +2,7 @@ import {
   airbagAvailable, applyScene, automaticNext, burialWheel, createRun,
   endingScore, getChoices, rescuePlan, survivalWheel, wheelOutcome
 } from './simulation.js?v=ski-release';
-import { createLandscape, junctionStopMs } from './landscape.js?v=chute-vibration';
+import { createLandscape, junctionStopMs } from './landscape.js?v=turn-poles';
 
 const byId = id => document.getElementById(id);
 const game = document.querySelector('.game');
@@ -226,9 +226,14 @@ function finishRun(id, ending) {
   scoreValue.textContent = endingScore(id, ending);
   score.hidden = false;
   const replay = document.createElement('button');
+  const shortcut = document.createElement('kbd');
   replay.type = 'button';
   replay.className = 'primary';
-  replay.textContent = 'Play again';
+  replay.setAttribute('aria-keyshortcuts', 'Enter');
+  shortcut.className = 'choice-key';
+  shortcut.setAttribute('aria-hidden', 'true');
+  shortcut.textContent = 'Enter';
+  replay.append('Play again', shortcut);
   replay.addEventListener('click', startRun);
   choices.append(replay);
 }
@@ -560,8 +565,16 @@ startButton.addEventListener('click', startRun);
 exitButton.addEventListener('click', returnToSlope);
 aboutButton.addEventListener('click', () => about.showModal());
 document.addEventListener('keydown', event => {
-  if (!sceneId || event.repeat || event.altKey || event.ctrlKey || event.metaKey || !/^[1-9]$/.test(event.key)) return;
-  const button = choices.querySelectorAll('.choice')[Number(event.key) - 1];
+  if (about.open || event.defaultPrevented || event.isComposing || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+  let button;
+  if (event.key === 'Enter') {
+    const control = event.target?.closest?.('button, a[href], select, textarea, input:not([type="checkbox"]), [contenteditable], summary');
+    if (control) return;
+    if (game.dataset.view === 'home') button = startButton;
+    else if (!panel.hidden) button = choices.querySelector('[aria-keyshortcuts="Enter"]');
+  } else if (sceneId && /^[1-9]$/.test(event.key)) {
+    button = choices.querySelectorAll('.choice')[Number(event.key) - 1];
+  }
   if (button && !button.disabled) {
     event.preventDefault();
     button.click();

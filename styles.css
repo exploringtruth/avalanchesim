@@ -162,7 +162,6 @@ h1 {
 }
 .primary:hover { background: #f9c168; }
 .start { padding: 15px 20px; min-height: 56px; }
-.play-glyph { width: 10px; height: 13px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
 .gear {
   display: flex;
   align-items: center;
@@ -276,6 +275,15 @@ h1 {
   color: #475d57;
   font-size: 0.72rem;
   font-variant-numeric: tabular-nums;
+}
+.primary .choice-key {
+  flex: 0 0 auto;
+  min-height: 23px;
+  padding: 0 7px;
+  border-color: #70471a50;
+  background: #fffefa52;
+  color: inherit;
+  font-family: inherit;
 }
 .choices .primary { justify-self: start; }
 .chance {

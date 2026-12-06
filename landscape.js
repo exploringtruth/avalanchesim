@@ -82,22 +82,29 @@ function drawBoot(ctx, at, color) {
   line(ctx,[[-5,4],[9,4]].map(at),'#8d938d',1.2);
 }
 
-function skiJoints(motion, upright, {tuck = 0, reach = 0, shield = 0} = {}) {
+function drawPole(ctx, grip, tip) {
+  line(ctx,[grip,tip],'#fbf8f1',2.8);
+  line(ctx,[grip,tip],limbColor,1.55);
+}
+
+function skiJoints(motion, upright, {tuck = 0, reach = 0, shield = 0, yaw = 0} = {}) {
   const bob = Math.sin(motion) * (1.4 - tuck);
   const carve = Math.sin(motion * .54) * (2 - tuck);
+  const front = smoothStep(Math.abs(Math.sin(yaw)));
   const hip = [-12+9*upright+carve,-35-11*upright+9*tuck+bob,0];
   const shoulder = [8-5*upright+14*tuck+carve,-62-10*upright+21*tuck+bob,0];
   const head = [19-5*upright+14*tuck+carve,-72-10*upright+24*tuck+bob,0];
   const limbs = [-1,1].map(side => {
     const ankle = [-11+side*4+3*upright,-5,side*10];
     const knee = [5+side*3-2*upright+4*tuck,-20-5*upright+5*tuck+bob*.3,side*9];
-    const elbow = [shoulder[0]+7+side*2-4*tuck,shoulder[1]+17-2*tuck-9*reach,side*11];
-    const hand = [31+side*4-6*tuck+10*reach-11*shield,-38-7*upright+11*tuck-20*reach-12*shield+bob*.5,side*14];
+    const elbow = [shoulder[0]+7+side*2-4*tuck,shoulder[1]+17-2*tuck-9*reach,side*(11+3*front)];
+    const hand = [31+side*4-6*tuck+10*reach-11*shield,
+      -38-7*upright+11*tuck-20*reach-12*shield+bob*.5,side*(14+6*front)];
     return {
       ankle, knee, elbow, hand,
       hip: [hip[0],hip[1],side*5],
       shoulder: [shoulder[0],shoulder[1]+1,side*6],
-      poleTip: [hand[0]-39-8*tuck,hand[1]+41-6*tuck,side*19]
+      poleTip: [hand[0]-39-8*tuck,hand[1]+41-6*tuck,side*(19+15*front)]
     };
   });
   return {hip, shoulder, head, limbs};
@@ -117,7 +124,7 @@ function skierPitch(slope, yaw, tumble) {
 }
 
 function drawSkier(ctx, x, y, scale, {tilt, tumble, motion, airbag, upright, pose, yaw, hockey}) {
-  const {hip, shoulder, head, limbs} = skiJoints(motion,upright,pose);
+  const {hip, shoulder, head, limbs} = skiJoints(motion,upright,{...pose,yaw});
   const project = skiProjection(yaw);
   const sin = Math.sin(yaw);
   const stroke = (points,color,width) => line(ctx,points.map(project),color,width);
@@ -143,9 +150,6 @@ function drawSkier(ctx, x, y, scale, {tilt, tumble, motion, airbag, upright, pos
   }
   for (const [index,limb] of limbs.entries()) {
     drawSki(ctx,atBoot(limb.ankle));
-    stroke([limb.hand,limb.poleTip],limbColor,1.55);
-    const [tipX,tipY,tipDepth] = limb.poleTip;
-    stroke([[tipX-2,tipY-1,tipDepth],[tipX+3,tipY+1,tipDepth]],limbColor,1.65);
     stroke([limb.hip,limb.knee,limb.ankle],'#faf8f1',7.4);
     stroke([limb.hip,limb.knee,limb.ankle],limbColor,index ? 5.1 : 4.4);
     drawBoot(ctx,atBoot(limb.ankle),limbColor);
@@ -153,6 +157,11 @@ function drawSkier(ctx, x, y, scale, {tilt, tumble, motion, airbag, upright, pos
   stroke([hip,shoulder],'#fbf8f1',10);
   stroke([hip,shoulder],'#f1b68c',6.9);
   stroke([shoulder,[head[0]-5,head[1]+5,0]],limbColor,3.4);
+  for (const limb of limbs) {
+    drawPole(ctx,project(limb.hand),project(limb.poleTip));
+    const [tipX,tipY,tipDepth] = limb.poleTip;
+    stroke([[tipX-2,tipY-1,tipDepth],[tipX+3,tipY+1,tipDepth]],limbColor,1.65);
+  }
   for (const [index,limb] of limbs.entries()) {
     stroke([limb.shoulder,limb.elbow,limb.hand],'#faf8f1',6.9);
     stroke([limb.shoulder,limb.elbow,limb.hand],limbColor,index ? 4.7 : 4.1);
@@ -246,7 +255,7 @@ function drawRockSkier(ctx, x, y, scale, slope, rockX, rockY, {seconds, sway, pu
   const farHand = [4,-43];
   const gripY = rockY + nearHand[1] * scale;
   const {hip:skiHip, shoulder:skiShoulder, head:skiHead, limbs:[far,near]} =
-    skiJoints(approach.motion,.68*approach.braking);
+    skiJoints(approach.motion,.68*approach.braking,{yaw:approach.yaw});
   const zoom = 1+.35*approach.depth;
   const project = skiProjection(approach.yaw);
   const startFrame = bootFrame([(x-rockX)/scale,(y-gripY)/scale],skierPitch(slope,approach.yaw,approach.tumble));
@@ -292,12 +301,6 @@ function drawRockSkier(ctx, x, y, scale, slope, rockX, rockY, {seconds, sway, pu
   };
   const farSki = skiFrame(far,farBoot,slope-hang*.25+sway*.012);
   const nearSki = skiFrame(near,nearBoot,slope+hang*.4-sway*.016);
-  if (reach < 1) {
-    ctx.globalAlpha = 1-reach;
-    line(ctx,[frontGlove,startPoint(near.poleTip)],limbColor,1.55);
-    line(ctx,[backGlove,startPoint(far.poleTip)],limbColor,1.55);
-    ctx.globalAlpha = 1;
-  }
   if (boarding && boarding.progress > 0) {
     drawSki(ctx,bootFrame([41,54],slope-.12));
   } else {
@@ -313,6 +316,13 @@ function drawRockSkier(ctx, x, y, scale, slope, rockX, rockY, {seconds, sway, pu
   drawBoot(ctx,nearSki,limbColor);
   line(ctx,[waist,chest],'#f1b68c',6.4);
   if (airbag) circle(ctx,chest[0]-12,chest[1]+8,11,'#e4804b');
+  if (reach < 1) {
+    ctx.save();
+    ctx.globalAlpha *= 1-reach;
+    drawPole(ctx,frontGlove,startPoint(near.poleTip));
+    drawPole(ctx,backGlove,startPoint(far.poleTip));
+    ctx.restore();
+  }
   line(ctx,[chest,joint(near.elbow,nearElbow,'nearElbow',reach),frontGlove],limbColor,4.8);
   line(ctx,[chest,[head[0],head[1]+6]],'#263237',2.7);
   if (call > .08) {
