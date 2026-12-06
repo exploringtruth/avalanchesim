@@ -1,4 +1,4 @@
-import { scenes } from './scenes.js?v=tree-edge';
+import { scenes } from './scenes.js?v=rock-injury';
 
 const slideEntries = {
   'opening-timeout': { lastSeen: true },

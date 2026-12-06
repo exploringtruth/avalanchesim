@@ -1,7 +1,7 @@
 import {
   airbagAvailable, applyScene, automaticNext, burialWheel, createRun,
   endingScore, getChoices, rescuePlan, survivalWheel, wheelOutcome
-} from './simulation.js?v=tree-edge';
+} from './simulation.js?v=rock-injury';
 import { createLandscape, junctionStopMs } from './landscape.js?v=tree-edge';
 
 const byId = id => document.getElementById(id);

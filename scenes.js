@@ -61,7 +61,7 @@ export const scenes = {
   "edge-rock": {
     "parent": "opening-edge",
     "choice": "Reach for the rock",
-    "title": "He hits the rock hard",
+    "title": "He hits the rock and is badly injured",
     "story": "The moving snow drives him into the outcrop. The impact badly injures him, and the slide carries him downhill.",
     "phase": "slide",
     "next": "rock-burial"
