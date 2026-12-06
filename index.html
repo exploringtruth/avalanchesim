@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#eef3ee">
   <meta name="description" content="A side-view avalanche decision game. Ski the chute and see how terrain, burial and rescue shape the outcome.">
   <title>Avalanche Simulator</title>
-  <link rel="stylesheet" href="./styles.css?v=speed-hint">
-  <script type="module" src="./game.js?v=chute-burial"></script>
+  <link rel="stylesheet" href="./styles.css?v=base-stamp">
+  <script type="module" src="./game.js?v=base-stamp"></script>
 </head>
 <body>
   <main class="game" data-view="home">
@@ -23,7 +23,7 @@
       </div>
       <nav class="top-actions" aria-label="Game controls">
         <button class="text-button" id="about-button" type="button">How to play</button>
-        <button class="text-button" id="exit-button" type="button" hidden>Back to slope</button>
+        <button class="text-button" id="exit-button" type="button" aria-keyshortcuts="Escape" hidden>Back to slope <kbd aria-hidden="true">Esc</kbd></button>
       </nav>
     </header>
 
@@ -79,7 +79,7 @@
   <dialog id="about" aria-labelledby="about-title">
     <form method="dialog">
       <h2 id="about-title">How to play</h2>
-      <p>Pick an action before the countdown reaches zero. The scene slows while you choose. Press Enter to play, replay, or speed up animations between choices.</p>
+      <p>Pick an action before the countdown reaches zero. The scene slows while you choose. Press Enter to play, replay, or speed up animations between choices. Press Esc to go back to the slope.</p>
       <p>When snow or chance controls the outcome, the wheel spins on its own.</p>
       <p>With the beacon equipped, patrol searches for its signal and confirms a burial with a probe. Without a beacon, patrol searches for surface clues and spends more time probing. The rescue clock advances in simulated minutes.</p>
       <p>The wheel uses observed burial groups. Search and digging times are modeled for this scenario.</p>

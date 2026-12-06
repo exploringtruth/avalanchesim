@@ -113,6 +113,14 @@ a { color: inherit; text-underline-offset: 0.16em; }
   text-shadow: 0 1px 6px #fffdf2;
 }
 .text-button:hover { color: var(--accent); }
+.text-button kbd {
+  margin-left: 4px;
+  padding: 2px 5px;
+  border: 1px solid #5c6d6755;
+  border-radius: 4px;
+  font: inherit;
+  font-size: 0.72rem;
+}
 .intro {
   width: min(100%, 870px);
   position: absolute;
@@ -190,7 +198,24 @@ h1 {
 .scene.visible { opacity: 1; transform: translateY(0); }
 .scene-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 13px; }
 .phase { color: var(--accent); }
-.scene[data-outcome="pass"] .phase { color: #326451; }
+.phase[data-arrival] {
+  padding: 5px 8px;
+  border: 2px solid currentColor;
+  border-radius: 4px;
+  color: #326451;
+  font-size: clamp(0.78rem, 1.17vw, 1.12rem);
+  letter-spacing: 0.08em;
+  line-height: 1.15;
+  transform: rotate(-3deg);
+  animation: arrival-stamp 410ms cubic-bezier(.25,.7,.28,1) both;
+}
+.phase[data-arrival="rescued"] { color: #8a502d; }
+.phase[data-arrival="critical"] { color: #9d3324; }
+@keyframes arrival-stamp {
+  0% { opacity: 0; transform: translateY(-12px) scale(1.45) rotate(-9deg); }
+  62% { opacity: 1; transform: scale(.95) rotate(-3deg); }
+  100% { opacity: 1; transform: scale(1) rotate(-3deg); }
+}
 .score {
   margin: 0;
   padding: 5px 10px;
@@ -385,4 +410,5 @@ dialog .primary { margin-top: 3px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
   .game[data-danger] .danger-vignette { animation: none; }
+  .phase[data-arrival] { animation: none; transform: none; }
 }

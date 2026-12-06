@@ -81,6 +81,12 @@ const sledReturns = new Set(['knee-call-patrol', 'edge-sled', 'snow-air-rescue',
 const mobileReturns = new Set(['binding-call-patrol', 'edge-walk', ...digOuts.keys()]);
 const rockReturns = new Set(['pinned-call-patrol', 'binding-call-patrol', 'knee-call-patrol']);
 const phaseLabels = { trail: 'Trail junction', slide: 'Moving snow', burial: 'Burial' };
+const baseStamps = [
+  [100, 'Safe arrival', 'safe'],
+  [75, 'You survived', 'survived'],
+  [65, 'Rescued by patrol', 'rescued'],
+  [0, 'You barely survived', 'critical']
+];
 
 let run;
 let sceneId;
@@ -262,8 +268,14 @@ function callPatrol(next) {
 
 function finishRun(id, ending) {
   setSceneRate(1);
-  scoreValue.textContent = endingScore(id, ending);
+  const points = endingScore(id, ending);
+  scoreValue.textContent = points;
   score.hidden = false;
+  if (panel.dataset.outcome === 'pass') {
+    const [,text,tone] = baseStamps.find(([minimum]) => points >= minimum);
+    phase.textContent = text;
+    phase.dataset.arrival = tone;
+  }
   const replay = document.createElement('button');
   const shortcut = document.createElement('kbd');
   replay.type = 'button';
@@ -303,7 +315,6 @@ function travelToBase(id, scene) {
     landscape.skiToBase(mode, () => {
       if (sceneId !== id || game.dataset.view !== 'run') return;
       panel.dataset.outcome = 'pass';
-      phase.textContent = 'Simulation passed';
       heading.textContent = 'You made it to base';
       story.textContent = summaries[mode];
       heading.focus({ preventScroll: true });
@@ -356,6 +367,7 @@ function enter(id) {
   const decisionSeconds = options.timeout ? Math.max(8, options.timeout.seconds + 4) : 0;
   const toBase = ['ski', 'patrol', 'self'].includes(scene.ending);
   delete panel.dataset.outcome;
+  delete phase.dataset.arrival;
   phase.textContent = isEnding && !toBase ? 'Run complete' : phaseLabels[scene.phase];
   heading.textContent = scene.title;
   story.textContent = decisionSeconds
@@ -607,7 +619,9 @@ aboutButton.addEventListener('click', () => about.showModal());
 document.addEventListener('keydown', event => {
   if (about.open || event.defaultPrevented || event.isComposing || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
   let button;
-  if (event.key === 'Enter') {
+  if (event.key === 'Escape' && game.dataset.view === 'run') {
+    button = exitButton;
+  } else if (event.key === 'Enter') {
     const control = event.target?.closest?.('button, a[href], select, textarea, input:not([type="checkbox"]), [contenteditable], summary');
     if (control) return;
     if (game.dataset.view === 'home') button = startButton;
