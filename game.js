@@ -1,8 +1,8 @@
 import {
   airbagAvailable, applyScene, automaticNext, burialWheel, createRun,
   endingScore, getChoices, rescuePlan, survivalWheel, wheelOutcome
-} from './simulation.js?v=ski-release';
-import { createLandscape, junctionStopMs } from './landscape.js?v=chute-burial';
+} from './simulation.js?v=tree-edge';
+import { createLandscape, junctionStopMs } from './landscape.js?v=tree-edge';
 
 const byId = id => document.getElementById(id);
 const game = document.querySelector('.game');
@@ -37,28 +37,29 @@ const landscape = createLandscape(byId('mountain'), reduced);
 const percentages = new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 1 });
 
 const releaseScenes = new Set([
-  'avalanche-release', 'opening-edge', 'opening-downhill', 'edge-rock', 'rock-pull-up'
+  'avalanche-release', 'opening-edge', 'opening-downhill', 'edge-commit', 'edge-tree', 'tree-pull-up'
 ]);
-const rockScenes = new Set(['opening-edge', 'edge-rock', 'rock-pull-up']);
-const rockAftermaths = new Map([['wedged-binding', 'released'], ['wedged-pull', 'injured']]);
+const obstacleScenes = new Set(['opening-edge', 'edge-commit', 'edge-tree', 'tree-pull-up']);
+const treeAftermaths = new Map([['wedged-binding', 'released'], ['wedged-pull', 'injured']]);
 const shoulders = new Set([
   'edge-finish', 'edge-call', 'edge-walk', 'edge-sled',
   'knee-call-patrol', 'binding-call-patrol', 'pinned-call-patrol'
 ]);
 const critical = new Set(['snow-air', 'snow-full']);
 const partiallyCovered = new Map([
-  ['rock-wrap', 'partial'], ['snow-pinned', 'partial'],
+  ['tree-wrap', 'partial'], ['snow-pinned', 'partial'],
   ['snow-shallow', 'shallow'], ['snow-shallow-signal', 'glove']
 ]);
-const edgeTurns = new Set(['avoid-closed-trail', 'opening-edge', 'downhill-turn', 'flow-upright', 'edge-commit', 'edge-finish']);
+const edgeTurns = new Set(['avoid-closed-trail', 'opening-edge', 'downhill-turn', 'flow-upright', 'edge-commit', 'tree-commit', 'edge-finish']);
 const actionSequences = {
   'avalanche-release': ['cross', 2800, 'Skiing past the closure rope', 'He skis past the closure rope.'],
   'opening-downhill': ['tuck', 5000, 'Skiing straight downhill', 'He drops into a tuck and points both skis down the fall line.'],
   'downhill-drop': ['drop', 2050, 'Skiing over the drop', 'His skis leave the lip and come back down ahead of the moving snow.', 1700],
-  'edge-rock': ['grab', 3300, 'Reaching for the rock', 'He stretches out as the snow pulls on his skis.'],
-  'rock-pull-up': ['pull', 3300, 'Pulling onto the shoulder', 'He pulls his chest onto the shoulder while a ski catches below.'],
-  'rock-wrap': ['brace', 3000, 'Snow piles up against the rock', 'He keeps his grip as moving snow packs around his legs.'],
-  'wedged-binding': ['free-boot', 2900, 'Leaving the trapped ski', 'He frees one boot and braces beside the rock.'],
+  'edge-rock': ['reach-rock', 1150, 'Reaching for the rock', 'He reaches toward the outcrop as the moving snow closes in.'],
+  'edge-tree': ['grab', 2400, 'Bracing against the tree', 'He reaches for a low branch and sets his boots against the slope.'],
+  'tree-pull-up': ['pull', 3300, 'Stepping around the trunk', 'He moves onto the shoulder while a ski catches below.'],
+  'tree-wrap': ['brace', 3000, 'Snow piles up at the tree', 'He keeps his grip as moving snow packs around his legs.'],
+  'wedged-binding': ['free-boot', 2900, 'Leaving the trapped ski', 'He frees one boot and braces beside the tree.'],
   'wedged-pull': ['twist-knee', 2900, 'Reaching back twists his knee', 'He twists back toward the ski and slumps against the rock.'],
   'flow-push-up': ['reach', 2900, 'Pushing toward the surface', 'He pushes against the debris toward the surface.'],
   'flow-sit': ['shed', 2900, 'One ski breaks loose', 'The binding releases and the ski tumbles away from his boot.'],
@@ -79,7 +80,7 @@ const digOuts = new Map([
 ]);
 const sledReturns = new Set(['knee-call-patrol', 'edge-sled', 'snow-air-rescue', 'snow-full-rescue']);
 const mobileReturns = new Set(['binding-call-patrol', 'edge-walk', ...digOuts.keys()]);
-const rockReturns = new Set(['pinned-call-patrol', 'binding-call-patrol', 'knee-call-patrol']);
+const treeReturns = new Set(['pinned-call-patrol', 'binding-call-patrol', 'knee-call-patrol']);
 const phaseLabels = { trail: 'Trail junction', slide: 'Moving snow', burial: 'Burial' };
 const baseStamps = [
   [100, 'Safe arrival', 'safe'],
@@ -185,12 +186,14 @@ function setLandscapeStage(stage, options) {
 
 function setStage(id, scene) {
   if (id === 'opening') setLandscapeStage('junction');
+  else if (id === 'edge-rock') setLandscapeStage('flow', { rockImpact: true });
+  else if (id === 'rock-fatal') setLandscapeStage('settle', { burial: 'critical', depth: 92 });
   else if (scene.ending === 'slide') setLandscapeStage('flow');
   else if (releaseScenes.has(id)) setLandscapeStage('release', {
-    tucking: id === 'opening-downhill', rockNearby: rockScenes.has(id), rockPulledUp: id === 'rock-pull-up'
+    tucking: id === 'opening-downhill', obstacleNearby: obstacleScenes.has(id), treePulledUp: id === 'tree-pull-up'
   });
-  else if (rockAftermaths.has(id)) setLandscapeStage('settle', {
-    rockNearby: true, rockPulledUp: true, rockAftermath: rockAftermaths.get(id)
+  else if (treeAftermaths.has(id)) setLandscapeStage('settle', {
+    obstacleNearby: true, treePulledUp: true, treeAftermath: treeAftermaths.get(id)
   });
   else if (partiallyCovered.has(id)) setLandscapeStage('settle', { burial: partiallyCovered.get(id) });
   else if (scene.ending === 'fatal') setLandscapeStage('ending', { burial: 'critical', searchPhase: 'Dig', airPocket: id === 'snow-air-fatal' });
@@ -206,7 +209,9 @@ function animateTurn(next) {
   const openTrail = next === 'avoid-closed-trail';
   cancelScene();
   phase.textContent = 'In motion';
-  heading.textContent = openTrail ? 'Turning onto the open trail' : 'Carving toward the edge';
+  heading.textContent = openTrail ? 'Turning onto the open trail'
+    : next === 'edge-commit' ? 'Turning past the rock'
+    : next === 'tree-commit' ? 'Turning past the tree' : 'Carving toward the edge';
   story.textContent = openTrail ? 'He turns onto the groomed trail and follows it around the closure.'
     : 'He pivots his skis toward the near edge and carves away from the fall line.';
   if (openTrail) setLocation('Open trail');
@@ -214,7 +219,7 @@ function animateTurn(next) {
   timer.hidden = true;
   choices.replaceChildren();
   heading.focus({ preventScroll: true });
-  landscape.turnTowardEdge(duration, next === 'opening-edge');
+  landscape.turnTowardEdge(duration, next === 'opening-edge' ? 'rock' : next === 'edge-commit' ? 'tree' : null);
   scheduleTransition(() => enter(next), duration);
 }
 
@@ -235,7 +240,7 @@ function animateChoice(next, [motion, milliseconds, title, description, followTh
 
 function callPatrol(next) {
   const burial = partiallyCovered.get(sceneId) ?? 'none';
-  const waitingAtRock = rockAftermaths.has(sceneId);
+  const waitingAtTree = treeAftermaths.has(sceneId);
   const duration = reduced ? 750 : patrolApproachMs;
   cancelScene();
   choices.replaceChildren();
@@ -249,11 +254,11 @@ function callPatrol(next) {
     heading.focus({ preventScroll: true });
     setLandscapeStage('rescue', {
       burial, searchPhase: 'Approach', phaseMs: duration,
-      rockNearby: waitingAtRock, rockPulledUp: waitingAtRock
+      obstacleNearby: waitingAtTree, treePulledUp: waitingAtTree
     });
     scheduleTransition(() => enter(next), duration);
   };
-  if (burial !== 'partial' && !waitingAtRock) {
+  if (burial !== 'partial' && !waitingAtTree) {
     approach();
     return;
   }
@@ -323,18 +328,18 @@ function travelToBase(id, scene) {
     });
   };
 
-  const atRock = rockReturns.has(id);
+  const atTree = treeReturns.has(id);
   const buried = digOuts.get(id);
-  if (atRock || buried) {
+  if (atTree || buried) {
     const careMs = reduced ? 450 : buried ? 3200 : 1600;
     phase.textContent = 'Ski patrol';
     if (!buried) {
-      heading.textContent = 'Patrol checks the skier at the rock';
+      heading.textContent = 'Patrol checks the skier at the tree';
       story.textContent = 'The crew checks his legs and prepares to move him.';
     }
     setLandscapeStage('ending', {
       burial: buried ?? 'none', searchPhase: buried ? 'Dig' : '',
-      rockNearby: atRock, rockPulledUp: atRock && !buried
+      obstacleNearby: atTree, treePulledUp: atTree && !buried
     });
     if (buried) landscape.performAction('dig-out', careMs);
     scheduleTransition(() => {
@@ -390,8 +395,9 @@ function enter(id) {
   setStage(id, scene);
   setLocation(id === 'opening' ? 'Upper chute' : run.lastSeen ? 'Upper slope' : 'Below the bend');
 
-  if (isTransfer) {
-    scheduleTransition(() => enter(scene.ending === 'slide' ? 'slide-start' : 'snow-start'), reduced ? 650 : 2250);
+  if (isTransfer || scene.next) {
+    const next = scene.next ?? (scene.ending === 'slide' ? 'slide-start' : 'snow-start');
+    scheduleTransition(() => enter(next), reduced ? 650 : 2250);
     return;
   }
   if (id === 'snow-start') {

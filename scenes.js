@@ -46,6 +46,13 @@ export const scenes = {
   "edge-commit": {
     "parent": "opening-edge",
     "choice": "Commit to the turn",
+    "title": "He clears the rock and reaches a tree",
+    "story": "He turns past the rock and reaches the edge of the moving snow. A low branch is within reach, and the shoulder opens up ahead.",
+    "phase": "trail"
+  },
+  "tree-commit": {
+    "parent": "edge-commit",
+    "choice": "Keep turning onto the shoulder",
     "title": "Skis down to base",
     "story": "He gets both skis onto the shoulder beyond the flow. From safety he reports the slide location to patrol, then follows a separate open route to base.",
     "phase": "trail",
@@ -53,10 +60,28 @@ export const scenes = {
   },
   "edge-rock": {
     "parent": "opening-edge",
-    "choice": "Grab the rock within reach",
-    "title": "He holds on to the rock",
-    "story": "The snow takes his legs as he catches the rock beside him. He has only a brief grip while snow pulls at his skis. The player has 6 seconds to choose.",
-    "phase": "trail"
+    "choice": "Reach for the rock",
+    "title": "He hits the rock hard",
+    "story": "The moving snow drives him into the outcrop. The impact badly injures him, and the slide carries him downhill.",
+    "phase": "slide",
+    "next": "rock-burial"
+  },
+  "rock-burial": {
+    "parent": null,
+    "choice": "",
+    "title": "The slide buries him after the impact",
+    "story": "He is too badly injured to move as the debris settles over him.",
+    "phase": "burial",
+    "ending": "snow",
+    "next": "rock-fatal"
+  },
+  "rock-fatal": {
+    "parent": null,
+    "choice": "",
+    "title": "Fatal burial after the impact",
+    "story": "He dies after sustaining severe injuries in the collision and being completely buried.",
+    "phase": "burial",
+    "ending": "fatal"
   },
   "edge-timeout": {
     "parent": "opening-edge",
@@ -66,47 +91,62 @@ export const scenes = {
     "phase": "trail",
     "ending": "slide"
   },
-  "rock-pull-up": {
-    "parent": "edge-rock",
-    "choice": "Pull yourself up",
-    "title": "His ski snags on the rock",
-    "story": "He gets his chest onto the shoulder. One ski snags on the rock and the binding releases as the ski is pulled away. His free boot is clear of the snow. The player has 5 seconds to choose.",
+  "edge-tree": {
+    "parent": "edge-commit",
+    "choice": "Grab the low branch and brace",
+    "title": "He braces against the tree",
+    "story": "He grabs the low branch at the edge of the slide and braces against the trunk with both boots on the slope.",
     "phase": "trail"
   },
-  "rock-wrap": {
-    "parent": "edge-rock",
-    "choice": "Brace against the rock",
-    "title": "The snow pins his legs at the rock",
+  "tree-edge-timeout": {
+    "parent": "edge-commit",
+    "choice": "4 seconds pass without a choice",
+    "title": "Snow takes his skis at the edge",
+    "story": "The moving snow catches his skis before he can reach the shoulder.",
+    "phase": "trail",
+    "ending": "slide"
+  },
+  "tree-pull-up": {
+    "parent": "edge-tree",
+    "choice": "Step past the trunk onto the shoulder",
+    "title": "His ski snags at the trunk",
+    "story": "He steps around the trunk onto the shoulder. One ski snags at the base of the tree, leaving him with a free boot.",
+    "phase": "trail"
+  },
+  "tree-wrap": {
+    "parent": "edge-tree",
+    "choice": "Stay braced against the trunk",
+    "title": "The snow pins his legs at the tree",
     "story": "Packed debris pins his legs and skis on the shoulder. His head, chest and one arm stay clear, so he can reach the phone in his chest pocket.",
     "phase": "trail"
   },
-  "rock-timeout": {
-    "parent": "edge-rock",
+  "tree-grip-timeout": {
+    "parent": "edge-tree",
     "choice": "6 seconds pass without a choice",
     "title": "Pulled back into the avalanche",
-    "story": "His fingers slip. He tumbles near the edge with his poles already gone.",
+    "story": "His boots slide off the shoulder and he loses his grip on the branch.",
     "phase": "trail",
     "ending": "slide"
   },
   "wedged-binding": {
-    "parent": "rock-pull-up",
+    "parent": "tree-pull-up",
     "choice": "Leave the loose ski and get clear",
     "title": "Escaped with one ski",
     "story": "He leaves the snagged ski and scrambles onto the shoulder. An easy service path is nearby. He's unhurt and can reach his phone. Call ski patrol is untimed.",
     "phase": "trail"
   },
   "wedged-pull": {
-    "parent": "rock-pull-up",
+    "parent": "tree-pull-up",
     "choice": "Reach back for the loose ski",
     "title": "Out of the flow with a twisted knee",
     "story": "He twists back to grab the ski. His planted knee gives way, and he lands on the shoulder unable to stand. He waits until the slide passes and then can call ski patrol.",
     "phase": "trail"
   },
   "wedged-timeout": {
-    "parent": "rock-pull-up",
+    "parent": "tree-pull-up",
     "choice": "5 seconds pass without a choice",
-    "title": "Pulled off the rock",
-    "story": "As the snow pulls him off the rock, his planted knee twists. He tumbles inside the edge of the flow with the injured knee.",
+    "title": "Pulled away from the tree",
+    "story": "As the snow pulls him away from the tree, his planted knee twists. He tumbles inside the edge of the flow with the injured knee.",
     "phase": "trail",
     "ending": "slide"
   },
@@ -127,7 +167,7 @@ export const scenes = {
     "ending": "patrol"
   },
   "pinned-call-patrol": {
-    "parent": "rock-wrap",
+    "parent": "tree-wrap",
     "choice": "Call ski patrol",
     "title": "Patrol digs him out",
     "story": "From above the snow he gives patrol his location. Once responders can reach him safely, they dig out his legs and assess him. The scene ends with him in patrol's care.",

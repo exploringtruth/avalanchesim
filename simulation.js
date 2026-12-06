@@ -1,9 +1,10 @@
-import { scenes } from './scenes.js?v=ski-release';
+import { scenes } from './scenes.js?v=tree-edge';
 
 const slideEntries = {
   'opening-timeout': { lastSeen: true },
   'edge-timeout': { lastSeen: true, flank: true },
-  'rock-timeout': { lastSeen: true, flank: true },
+  'tree-edge-timeout': { lastSeen: true, flank: true },
+  'tree-grip-timeout': { lastSeen: true, flank: true },
   'wedged-timeout': { lastSeen: true, flank: true, hurtKnee: true },
   'downhill-drop': { lastSeen: false },
   'downhill-zero': { lastSeen: false }
