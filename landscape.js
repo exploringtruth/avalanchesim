@@ -8,6 +8,7 @@ const skiColor = '#dd7936';
 const patrolScale = 1.30;
 const snowmobileScale = 1.08;
 const passengerHelmet = 8.4;
+const hockeyYaw = .85;
 export const junctionStopMs = 1100;
 
 function smoothStep(progress) {
@@ -102,6 +103,26 @@ function gearFrame([x,y], [hipX,hipY], yaw = 0) {
   };
 }
 
+const packProfile = [[-3,6],[-6,2],[-13,2],[-18,5],[-20,10],[-20,21],[-17,26],[-12,28],[-6,27],[-3,23]];
+const packNear = packProfile.map(([front,down]) => [front,down,9]);
+const packFar = packProfile.map(([front,down]) => [front,down,-9]);
+const packEdgeColors = ['#a85b45','#b06a4e','#ae624b','#9e503d','#a9513b','#974535','#843c33','#75362f','#74372f','#8b4537'];
+const packFaces = [
+  { points: packNear, color: '#883f34' },
+  { points: [...packFar].reverse(), color: '#883f34' },
+  ...packEdgeColors.map((color,index) => {
+    const next = (index+1)%packProfile.length;
+    return { points: [packNear[next],packNear[index],packFar[index],packFar[next]], color };
+  })
+];
+
+function isVisibleFace(points) {
+  const [x,y] = points[0];
+  const [x1,y1] = points[1];
+  const [x2,y2] = points[2];
+  return (x1-x)*(y2-y)-(y1-y)*(x2-x) < 0;
+}
+
 function drawBackpack(ctx, at, { backpack, inflated }) {
   if (!backpack) return;
   if (inflated) {
@@ -109,12 +130,16 @@ function drawBackpack(ctx, at, { backpack, inflated }) {
     circle(ctx,...at([-28,12,0]),13,'#ec9755');
     circle(ctx,...at([-22,22,11]),10,'#f4aa64');
   }
-  const shell = [[-2,2,-8],[-11,-3,-13],[-19,3,-15],[-21,20,-14],
-    [-16,29,12],[-7,28,12],[-2,22,8],[-2,2,-8]].map(at);
-  line(ctx,shell,'#fbf8f1',3.2);
-  polygon(ctx,shell,'#883f34');
-  polygon(ctx,[[-16,0,-13],[-19,6,-14],[-20,20,-13],[-15,26,10],[-12,21,8],[-13,5,-11]].map(at),'#a9513b');
-  line(ctx,[[-17,10,-12],[-12,9,6],[-7,12,10]].map(at),'#e0966d',1.4);
+  // Draw closed panels so the profile keeps its volume at sideways angles.
+  const faces = packFaces.map(({ points,color }) => ({ points: points.map(at),color }))
+    .filter(({ points }) => isVisibleFace(points));
+  for (const { points } of faces) line(ctx,[...points,points[0]],'#fbf8f1',2.8);
+  for (const { points,color } of faces) polygon(ctx,points,color);
+
+  const seam = [[-20,13,-9],[-20,13,9]].map(at);
+  if (isVisibleFace([[-20,21,9],[-20,10,9],[-20,10,-9]].map(at))) {
+    line(ctx,seam,'#d18c68',1.3);
+  }
 }
 
 function drawGearHarness(ctx, at, { backpack, beacon }) {
@@ -1088,8 +1113,9 @@ export function createLandscape(canvas, reducedMotion) {
       };
     }
     const cameraYaw = smoothStep((progress-.56)/.44);
+    const startYaw = takingOpenTrail ? hockeyYaw*(1-skiYaw) : 0;
     return {
-      yaw: Math.PI*.48*(skiYaw-cameraYaw),
+      yaw: startYaw+Math.PI*.48*(skiYaw-cameraYaw),
       depth: skiYaw*(1-cameraYaw),
       orbit: Math.sin(Math.PI*cameraYaw),
       braking: 0
@@ -1326,7 +1352,7 @@ export function createLandscape(canvas, reducedMotion) {
         : .77*hockey+.68*turn.braking;
       drawSkier(ctx,heroX,heroY-lift,scale*(1+turn.depth*.35),{
         tilt:skiAngle, tumble:tumble*(1-turn.depth), motion:speed > 25 ? clock*10 : 0,
-        gear, upright, pose, yaw:.85*hockey+turn.yaw*(1-hockey), hockey
+        gear, upright, pose, yaw:hockeyYaw*hockey+turn.yaw*(1-hockey), hockey
       });
       brakingSnow(heroX,heroY,hockey);
       if (baseRide?.mode === 'escort') {
