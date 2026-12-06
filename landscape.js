@@ -96,11 +96,13 @@ function gearFrame([x,y], [hipX,hipY], yaw = 0) {
   const dy = (hipY-y)/length;
   const cos = Math.cos(yaw);
   const sin = Math.sin(yaw);
-  return ([front,down,side = 0]) => {
+  const shoulder = ([front,down,side = 0]) => {
     const across = front*cos-side*sin;
     const along = down+.22*(front*sin+side*cos);
     return [x+dx*along+dy*across,y+dy*along-dx*across];
   };
+  const waist = ([front,down,side]) => shoulder([front,length+down,side]);
+  return { shoulder, waist };
 }
 
 function gearFaces(profile, nearSide, farSide, faceColor, edgeColors) {
@@ -121,10 +123,10 @@ const packFaces = gearFaces(
   9,-9,'#883f34',
   ['#a85b45','#b06a4e','#ae624b','#9e503d','#a9513b','#974535','#843c33','#75362f','#74372f','#8b4537']
 );
-const beaconSide = 11;
+const beaconSide = 5;
 const beaconFaces = gearFaces(
-  [[11,13],[10,12],[5,12],[3.5,13.5],[3.5,22],[5,24],[10,24],[11,22.5]],
-  beaconSide,5,'#63cdd6',
+  [[12,-13],[11,-14],[6,-14],[4.5,-12.5],[4.5,-5],[6,-3.5],[11,-3.5],[12,-4.5]],
+  beaconSide,-2,'#63cdd6',
   ['#61bbc6','#84d2d9','#61bbc6','#39818b','#387985','#326a75','#348391','#459fac']
 );
 
@@ -158,19 +160,20 @@ function drawBackpack(ctx, at, { backpack, inflated }) {
   }
 }
 
-function drawGearHarness(ctx, at, { backpack, beacon }) {
+function drawGearHarness(ctx, { shoulder, waist }, { backpack, beacon }) {
   if (backpack) {
-    line(ctx,[[-4,1,5],[3,7,5],[4,17,5],[1,25,5]].map(at),'#60362f',2.4);
-    line(ctx,[[5,9,5],[5,13,5]].map(at),'#f4ad48',2.5);
+    line(ctx,[[-4,1,5],[3,7,5],[4,17,5],[1,25,5]].map(shoulder),'#60362f',2.4);
+    line(ctx,[[5,9,5],[5,13,5]].map(shoulder),'#f4ad48',2.5);
   }
   if (beacon) {
-    line(ctx,[[1,8,5],[4,14,6],[5,20,6],[2,24,5]].map(at),'#334849',2.2);
-    drawGearShell(ctx,at,beaconFaces,'#23414a',1.8);
-    const screen = [[9.5,15,beaconSide],[5,15,beaconSide],
-      [5,18,beaconSide],[9.5,18,beaconSide]].map(at);
+    line(ctx,[shoulder([1,3,-4]),shoulder([2.5,11,-1]),waist([6,-10,2])],'#415552',1.9);
+    line(ctx,[[-4,-5,-3],[-3,-5,3],[1,-5,5],[5,-5,4],[8,-5,2]].map(waist),'#334849',2.6);
+    drawGearShell(ctx,waist,beaconFaces,'#23414a',1.8);
+    const screen = [[10.5,-11.6,beaconSide],[6,-11.6,beaconSide],
+      [6,-8.6,beaconSide],[10.5,-8.6,beaconSide]].map(waist);
     if (isVisibleFace(screen)) {
       polygon(ctx,screen,'#23414a');
-      circle(ctx,...at([7.25,21,beaconSide]),.9,'#e3f5ec');
+      circle(ctx,...waist([8.25,-6,beaconSide]),.85,'#e3f5ec');
     }
   }
 }
@@ -232,7 +235,7 @@ function drawSkier(ctx, x, y, scale, {tilt, tumble, motion, gear, upright, pose,
   ctx.ellipse(-4,4,39-12*sin,5+4*sin,0,0,TAU);
   ctx.fill();
 
-  drawBackpack(ctx,gearAt,gear);
+  drawBackpack(ctx,gearAt.shoulder,gear);
   for (const [index,limb] of limbs.entries()) {
     drawSki(ctx,atBoot(limb.ankle));
     stroke([limb.hip,limb.knee,limb.ankle],'#faf8f1',7.4);
@@ -242,6 +245,7 @@ function drawSkier(ctx, x, y, scale, {tilt, tumble, motion, gear, upright, pose,
   stroke([hip,shoulder],'#fbf8f1',10);
   stroke([hip,shoulder],'#f1b68c',6.9);
   stroke([shoulder,[head[0]-5,head[1]+5,0]],limbColor,3.4);
+  drawGearHarness(ctx,gearAt,gear);
   for (const limb of limbs) {
     drawPole(ctx,project(limb.hand),project(limb.poleTip));
     const [tipX,tipY,tipDepth] = limb.poleTip;
@@ -252,7 +256,6 @@ function drawSkier(ctx, x, y, scale, {tilt, tumble, motion, gear, upright, pose,
     stroke([limb.shoulder,limb.elbow,limb.hand],limbColor,index ? 4.7 : 4.1);
     circle(ctx,...project(limb.hand),2.8,limbColor);
   }
-  drawGearHarness(ctx,gearAt,gear);
   const helmet = project(head);
   circle(ctx,...helmet,9,limbColor);
   circle(ctx,...helmet,7.1,'#f5ad35');
@@ -294,7 +297,7 @@ function drawCaughtSkier(ctx, x, y, scale, {
   ctx.scale(scale,scale);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  drawBackpack(ctx,gearAt,gear);
+  drawBackpack(ctx,gearAt.shoulder,gear);
   const farSki = bootFrame(farBoot,.13+flail*.21);
   const nearAngle = -.29-flail*.24;
   const nearSki = bootFrame(nearBoot,nearAngle);
@@ -316,8 +319,8 @@ function drawCaughtSkier(ctx, x, y, scale, {
   line(ctx,[hip,nearKnee,nearBoot],limbColor,5.4);
   drawBoot(ctx,nearSki,limbColor);
   line(ctx,[hip,neck],'#d18c68',7.6);
-  line(ctx,[neck,joint('nearElbow',[1,13-16*rest+flail*4]),nearHand],limbColor,4.7);
   drawGearHarness(ctx,gearAt,gear);
+  line(ctx,[neck,joint('nearElbow',[1,13-16*rest+flail*4]),nearHand],limbColor,4.7);
   const helmet = boarding ? 9+(passengerHelmet*boarding.vehicleScale-9)*move : 9;
   circle(ctx,...head,helmet,ink);
   circle(ctx,...head,helmet*(6.8/9),'#f5ad35');
@@ -391,7 +394,7 @@ function drawTreeSkier(ctx, x, y, scale, slope, obstacleX, treeY, {seconds, sway
   ctx.scale(scale,scale);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  drawBackpack(ctx,gearAt,gear);
+  drawBackpack(ctx,gearAt.shoulder,gear);
   const skiFrame = (limb, boot, angle) => {
     const [x,y] = startPoint(limb.ankle);
     const landed = bootFrame(boot,angle);
@@ -424,8 +427,8 @@ function drawTreeSkier(ctx, x, y, scale, slope, obstacleX, treeY, {seconds, sway
     drawPole(ctx,backGlove,startPoint(far.poleTip));
     ctx.restore();
   }
-  line(ctx,[chest,joint(near.elbow,nearElbow,'nearElbow',reach),frontGlove],limbColor,4.8);
   drawGearHarness(ctx,gearAt,gear);
+  line(ctx,[chest,joint(near.elbow,nearElbow,'nearElbow',reach),frontGlove],limbColor,4.8);
   line(ctx,[chest,[head[0],head[1]+6]],'#263237',2.7);
   if (call > .08) {
     ctx.fillStyle = '#28393d';
@@ -443,13 +446,13 @@ function drawTreeSkier(ctx, x, y, scale, slope, obstacleX, treeY, {seconds, sway
 
 function drawPassenger(ctx, p, gear, yaw = 0) {
   const gearAt = gearFrame(p.shoulder,p.hip,yaw);
-  drawBackpack(ctx,gearAt,gear);
+  drawBackpack(ctx,gearAt.shoulder,gear);
   line(ctx,[p.hip,p.farKnee,p.farBoot],limbColor,3.8);
   line(ctx,[p.hip,p.nearKnee,p.nearBoot],limbColor,4.4);
   line(ctx,[p.shoulder,p.farElbow,p.farHand],limbColor,3.4);
   line(ctx,[p.hip,p.shoulder],'#f1b68c',6.4);
-  line(ctx,[p.shoulder,p.nearElbow,p.nearHand],limbColor,4.2);
   drawGearHarness(ctx,gearAt,gear);
+  line(ctx,[p.shoulder,p.nearElbow,p.nearHand],limbColor,4.2);
   circle(ctx,...p.head,passengerHelmet,limbColor);
   circle(ctx,...p.head,passengerHelmet*.79,'#f5ad35');
 }
