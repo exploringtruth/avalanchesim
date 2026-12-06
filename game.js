@@ -2,7 +2,7 @@ import {
   airbagAvailable, applyScene, automaticNext, burialWheel, createRun,
   endingScore, getChoices, rescuePlan, survivalWheel, wheelOutcome
 } from './simulation.js?v=rock-injury';
-import { createLandscape, junctionStopMs } from './landscape.js?v=chute-pace';
+import { createLandscape, junctionStopMs } from './landscape.js?v=chute-pace-2';
 
 const byId = id => document.getElementById(id);
 const game = document.querySelector('.game');

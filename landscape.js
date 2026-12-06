@@ -611,7 +611,7 @@ export function createLandscape(canvas, reducedMotion) {
     const pace = skiPace(width);
     if (takingOpenTrail) return pace * openTrailSpeedFactor;
     if (stage === 'release' || stage === 'flow' || motion?.kind === 'cross') {
-      return pace * (1.68 + .4 * actionPose().tuck);
+      return pace * (2.2 + .62 * actionPose().tuck);
     }
     return pace * 1.18;
   }
@@ -1238,7 +1238,7 @@ export function createLandscape(canvas, reducedMotion) {
         const key = base + i + 181 * row;
         const x = i * cells - (scroll - base*cells) + noise(key+31)*cells;
         const y = surface(x) + height*(.025 + noise(key+13)*.44);
-        const extent = Math.min(116,speed/10 + noise(key+83)*19) * scale;
+        const extent = Math.min(146,speed/10 + noise(key+83)*19) * scale;
         line(ctx, [[x,y],[x+extent,y+surface(x+extent)-surface(x)]],
           key % 3 === 0 ? '#fffff9c9' : '#a9afa785', key % 2 === 0 ? .95 : 1.6);
       }
