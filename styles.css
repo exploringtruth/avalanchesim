@@ -198,9 +198,10 @@ h1 {
 .scene.visible { opacity: 1; transform: translateY(0); }
 .scene-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 13px; }
 .phase { color: var(--accent); }
-[data-arrival] { color: #326451; }
-[data-arrival="rescued"] { color: #854625; }
-[data-arrival="critical"] { color: #9d3324; }
+[data-verdict] { color: #326451; }
+[data-verdict="rescued"] { color: #854625; }
+[data-verdict="critical"] { color: #9d3324; }
+[data-verdict="fatal"] { color: #8c2029; }
 .score {
   margin: 0;
   padding: 5px 10px;
@@ -322,7 +323,7 @@ h1 {
 .source-note { margin: 0; font-size: 0.77rem; color: #4c605a; line-height: 1.43; }
 .announcement { font-weight: 700; font-size: 0.91rem; margin: 9px 0 0; }
 .announcement:empty { display: none; }
-.arrival-overlay {
+.ending-overlay {
   position: fixed;
   z-index: 3;
   inset: 0;
@@ -331,7 +332,7 @@ h1 {
   overflow: hidden;
   pointer-events: none;
 }
-.arrival-stamp {
+.ending-stamp {
   width: min(86vw, 180vh);
   margin: 0;
   padding: .16em .28em .21em;
@@ -348,9 +349,9 @@ h1 {
   text-transform: uppercase;
   text-wrap: balance;
   transform: rotate(-7deg);
-  animation: arrival-stamp 2.7s ease-out both;
+  animation: ending-stamp 2.7s ease-out both;
 }
-@keyframes arrival-stamp {
+@keyframes ending-stamp {
   0% { opacity: 0; transform: translateY(-.28em) scale(1.32) rotate(-11deg); }
   4% { opacity: .8; transform: translateY(-.1em) scale(1.14) rotate(-9deg); }
   9% { opacity: 1; transform: scale(.94) rotate(-7deg); }
@@ -358,7 +359,7 @@ h1 {
   18%, 82% { opacity: 1; transform: rotate(-7deg); }
   100% { opacity: 0; transform: rotate(-7deg); }
 }
-@keyframes arrival-stamp-still { from { opacity: 1; } to { opacity: 0; } }
+@keyframes ending-stamp-still { from { opacity: 1; } to { opacity: 0; } }
 .speed-hint {
   display: none;
   position: absolute;
@@ -432,5 +433,5 @@ dialog .primary { margin-top: 3px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
   .game[data-danger] .danger-vignette { animation: none; }
-  .arrival-stamp { animation: arrival-stamp-still 2.7s steps(1, end) both; }
+  .ending-stamp { animation: ending-stamp-still 2.7s steps(1, end) both; }
 }

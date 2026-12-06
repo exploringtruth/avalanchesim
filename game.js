@@ -12,7 +12,7 @@ const aboutButton = byId('about-button');
 const exitButton = byId('exit-button');
 const startButton = byId('start-button');
 const panel = byId('scene');
-const arrivalStamp = byId('arrival-stamp');
+const endingStamp = byId('ending-stamp');
 const heading = byId('scene-title');
 const story = byId('scene-story');
 const detail = byId('scene-detail');
@@ -84,10 +84,10 @@ const mobileReturns = new Set(['binding-call-patrol', 'edge-walk', ...digOuts.ke
 const treeReturns = new Set(['pinned-call-patrol', 'binding-call-patrol', 'knee-call-patrol']);
 const phaseLabels = { trail: 'Trail junction', slide: 'Moving snow', burial: 'Burial' };
 const baseStamps = [
-  [100, 'Safe arrival', 'safe'],
-  [75, 'You survived', 'survived'],
-  [65, 'Rescued by patrol', 'rescued'],
-  [0, 'You barely survived', 'critical']
+  { minimum: 100, text: 'Safe arrival', tone: 'safe' },
+  { minimum: 75, text: 'You survived', tone: 'survived' },
+  { minimum: 65, text: 'Rescued by patrol', tone: 'rescued' },
+  { minimum: 0, text: 'You barely survived', tone: 'critical' }
 ];
 
 let run;
@@ -277,14 +277,14 @@ function finishRun(id, ending) {
   const points = endingScore(id, ending);
   scoreValue.textContent = points;
   score.hidden = false;
-  if (panel.dataset.outcome === 'pass') {
-    const [,text,tone] = baseStamps.find(([minimum]) => points >= minimum);
-    phase.textContent = text;
-    phase.dataset.arrival = tone;
-    arrivalStamp.textContent = text;
-    arrivalStamp.dataset.arrival = tone;
-    arrivalStamp.hidden = false;
-  }
+  const { text, tone } = ending === 'fatal'
+    ? { text: 'You died', tone: 'fatal' }
+    : baseStamps.find(({ minimum }) => points >= minimum);
+  phase.textContent = text;
+  phase.dataset.verdict = tone;
+  endingStamp.textContent = text;
+  endingStamp.dataset.verdict = tone;
+  endingStamp.hidden = false;
   const replay = document.createElement('button');
   const shortcut = document.createElement('kbd');
   replay.type = 'button';
@@ -323,7 +323,6 @@ function travelToBase(id, scene) {
     setLocation('Open route to base');
     landscape.skiToBase(mode, () => {
       if (sceneId !== id || game.dataset.view !== 'run') return;
-      panel.dataset.outcome = 'pass';
       heading.textContent = 'You made it to base';
       story.textContent = summaries[mode];
       heading.focus({ preventScroll: true });
@@ -375,8 +374,7 @@ function enter(id) {
   const options = getChoices(run, id);
   const decisionSeconds = options.timeout ? Math.max(8, options.timeout.seconds + 4) : 0;
   const toBase = ['ski', 'patrol', 'self'].includes(scene.ending);
-  delete panel.dataset.outcome;
-  delete phase.dataset.arrival;
+  delete phase.dataset.verdict;
   phase.textContent = isEnding && !toBase ? 'Run complete' : phaseLabels[scene.phase];
   heading.textContent = scene.title;
   story.textContent = decisionSeconds
@@ -591,7 +589,7 @@ function startRun() {
   exitButton.hidden = false;
   aboutButton.hidden = true;
   intro.inert = true;
-  arrivalStamp.hidden = true;
+  endingStamp.hidden = true;
   panel.classList.remove('visible');
   panel.hidden = true;
   setLandscapeStage('junction');
@@ -614,7 +612,7 @@ function returnToSlope() {
   game.dataset.view = 'home';
   landscape.setAirbag(false);
   setLandscapeStage('idle');
-  arrivalStamp.hidden = true;
+  endingStamp.hidden = true;
   panel.classList.remove('visible');
   panel.hidden = true;
   intro.hidden = false;
