@@ -1,5 +1,6 @@
 const TAU = 2 * Math.PI;
 const chutePitch = .89;
+const openTrailSpeedFactor = .84;
 const slideStopSeconds = 1.95;
 const obstacleClearance = 49;
 const treeReachSeconds = .72;
@@ -604,6 +605,15 @@ export function createLandscape(canvas, reducedMotion) {
   function anchorX() {
     const home = homeAnchorX();
     return home + (playAnchor - home) * view;
+  }
+
+  function downhillPace() {
+    const pace = skiPace(width);
+    if (takingOpenTrail) return pace * openTrailSpeedFactor;
+    if (stage === 'release' || stage === 'flow' || motion?.kind === 'cross') {
+      return pace * (1.68 + .4 * actionPose().tuck);
+    }
+    return pace * 1.18;
   }
 
   function framingShift() {
@@ -1216,20 +1226,24 @@ export function createLandscape(canvas, reducedMotion) {
   }
 
   function speedStreaks() {
-    if (reducedMotion || speed < 165) return;
+    const intensity = smoothStep((speed / skiPace(width) - .55) / 1.13);
+    if (reducedMotion || intensity === 0) return;
     const cells = 177;
     const scroll = distance * 1.18;
     const base = Math.floor(scroll / cells);
+    ctx.save();
+    ctx.globalAlpha = intensity;
     for (let i = -1; i < width / cells + 2; i++) {
       for (let row = 0; row < 4; row++) {
         const key = base + i + 181 * row;
         const x = i * cells - (scroll - base*cells) + noise(key+31)*cells;
         const y = surface(x) + height*(.025 + noise(key+13)*.44);
-        const extent = Math.min(72,(speed/9 + noise(key+83)*19)) * scale;
+        const extent = Math.min(116,speed/10 + noise(key+83)*19) * scale;
         line(ctx, [[x,y],[x+extent,y+surface(x+extent)-surface(x)]],
           key % 3 === 0 ? '#fffff9c9' : '#a9afa785', key % 2 === 0 ? .95 : 1.6);
       }
     }
+    ctx.restore();
   }
 
   function actionProgress() {
@@ -1299,7 +1313,7 @@ export function createLandscape(canvas, reducedMotion) {
     if (reducedMotion || !skiingAheadOfSlide || obstacle?.grabbedAt != null) return 0;
     const edge = turnOrigin ? 1 : smoothStep(turn.depth);
     const grounded = 1-smoothStep(lift);
-    const pace = skiPace(width)*(slowMotion ? .23 : 1);
+    const pace = downhillPace()*(slowMotion ? .23 : 1);
     const speedFactor = .45+.55*smoothStep(speed/pace);
     return Math.min(11,Math.min(width,height)*.018)*snowFlow*(1-.62*edge)*grounded*speedFactor;
   }
@@ -1430,8 +1444,11 @@ export function createLandscape(canvas, reducedMotion) {
     const localTime = reducedMotion ? ride.cruise + ride.brake : ride.elapsed;
     const cruiseTime = Math.min(localTime,ride.cruise);
     const brakeTime = Math.max(0,localTime-ride.cruise);
-    distance = ride.from + ride.pace*(cruiseTime+brakeTime-brakeTime*brakeTime/(2*ride.brake));
-    speed = ride.pace*(1-brakeTime/ride.brake);
+    const entryTime = Math.min(cruiseTime,ride.entryDuration);
+    const entryFraction = entryTime/ride.entryDuration;
+    const entryDistance = ride.entryDelta*entryTime*(1-entryFraction/2);
+    distance = ride.from + ride.pace*(cruiseTime+brakeTime-brakeTime*brakeTime/(2*ride.brake)) + entryDistance;
+    speed = ride.pace*(1-brakeTime/ride.brake) + ride.entryDelta*(1-entryFraction);
 
     if (complete && stage === 'base-descent') {
       stage = 'at-base';
@@ -1481,7 +1498,7 @@ export function createLandscape(canvas, reducedMotion) {
       distance = next;
     } else {
       const obstacleGap = obstacle?.nearby ? Math.max(0,obstacle.position-distance-obstacleClearance*scale) : Infinity;
-      const pace = skiPace(width)*playback;
+      const pace = downhillPace()*playback;
       const departure = leavingJunctionAt === null ? 1 : smoothStep((presentationTime-leavingJunctionAt)/.85);
       // Leave room to keep sliding throughout the slow-motion decision.
       const brakeSpeed = Math.max(0,obstacleGap-50*scale)*3.5+obstacleGap*.19;
@@ -1593,7 +1610,7 @@ export function createLandscape(canvas, reducedMotion) {
       if (value === 'junction' && stage !== 'junction') {
         const duration = junctionStopMs/1000;
         stopAge = reducedMotion ? duration : 0;
-        approachSpeed = reducedMotion ? 0 : Math.max(speed,skiPace(width)*.78);
+        approachSpeed = reducedMotion ? 0 : Math.max(speed,skiPace(width)*.92);
         const clearance = Math.max(60*scale,Math.min(136*scale,width-playAnchor-37*scale));
         signPosition = distance + approachSpeed*duration/2 + clearance;
       }
@@ -1640,9 +1657,9 @@ export function createLandscape(canvas, reducedMotion) {
       const turn = reachingForRock ? turnPose() : null;
       motion = {
         kind, duration,
-        start: reducedMotion ? presentationTime - duration * .65 : presentationTime,
-        lipAt: distance + skiPace(width) * duration * .33
+        start: reducedMotion ? presentationTime - duration * .65 : presentationTime
       };
+      if (kind === 'drop') motion.lipAt = distance + downhillPace()*duration*.33;
       if (reachingForRock) {
         motion.turn = turn;
         motion.from = distance;
@@ -1684,7 +1701,7 @@ export function createLandscape(canvas, reducedMotion) {
           passedRock = obstacle.position;
           if (reducedMotion) distance = passedRock+100*scale;
         }
-        const approach = reducedMotion ? 0 : skiPace(width)*2.35;
+        const approach = reducedMotion ? 0 : downhillPace()*2.35;
         obstacle = {
           kind: obstacleKind, position: distance+approach+obstacleClearance*scale, nearby: true,
           grabbedAt: null, braceAt: null, pulledUp: false, called: false, aftermath: null
@@ -1695,16 +1712,19 @@ export function createLandscape(canvas, reducedMotion) {
       }
     },
     skiToBase(mode, onArrive) {
-      const pace = skiPace(width) * (mode === 'ride' || mode === 'sled' ? .72 : 1);
+      const pace = skiPace(width) * (mode === 'ride' || mode === 'sled' ? .72 : openTrailSpeedFactor);
       const cruise = 2.65;
       const brake = 1;
       const boarding = patrolPickup();
+      const entryDuration = .85;
+      const entryDelta = mode === 'ski' ? speed-pace : 0;
+      const entryDistance = entryDelta*entryDuration/2;
       baseRide = {
-        mode, onArrive, pace, cruise, brake, elapsed: 0, from: distance,
+        mode, onArrive, pace, cruise, brake, entryDuration, entryDelta, elapsed: 0, from: distance,
         pickupOffset: boarding ? boarding.x-anchorX() : 0,
         startPitch: chutePitch,
-        runoutStart: distance + pace * 1.52, runoutLength: pace * .94,
-        finish: distance + pace * (cruise + brake / 2)
+        runoutStart: distance + entryDistance + pace * 1.52, runoutLength: pace * .94,
+        finish: distance + entryDistance + pace * (cruise + brake / 2)
       };
       stage = 'base-descent';
       motion = null;
