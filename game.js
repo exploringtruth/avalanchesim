@@ -2,7 +2,7 @@ import {
   airbagAvailable, applyScene, automaticNext, burialWheel, createRun,
   endingScore, getChoices, rescuePlan, survivalWheel, wheelOutcome
 } from './simulation.js?v=ski-release';
-import { createLandscape, junctionStopMs } from './landscape.js?v=rough-chute';
+import { createLandscape, junctionStopMs } from './landscape.js?v=chute-vibration';
 
 const byId = id => document.getElementById(id);
 const game = document.querySelector('.game');
@@ -53,7 +53,7 @@ const partiallyCovered = new Map([
 const edgeTurns = new Set(['avoid-closed-trail', 'opening-edge', 'downhill-turn', 'flow-upright', 'edge-commit', 'edge-finish']);
 const actionSequences = {
   'avalanche-release': ['cross', 2800, 'Skiing past the closure rope', 'He skis past the closure rope.'],
-  'opening-downhill': ['tuck', 5000, 'Skiing straight downhill', 'He stays in a tuck and flexes his knees over the rough snow.'],
+  'opening-downhill': ['tuck', 5000, 'Skiing straight downhill', 'He drops into a tuck and points both skis down the fall line.'],
   'downhill-drop': ['drop', 2050, 'Skiing over the drop', 'His skis leave the lip and come back down ahead of the moving snow.', 1700],
   'edge-rock': ['grab', 3300, 'Reaching for the rock', 'He stretches out as the snow pulls on his skis.'],
   'rock-pull-up': ['pull', 3300, 'Pulling onto the shoulder', 'He pulls his chest onto the shoulder while a ski catches below.'],
